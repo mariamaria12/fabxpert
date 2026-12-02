@@ -19,7 +19,10 @@ import type {
   UpdateProjectAssemblyInput,
 } from '@fabxpert/shared/dto/assembly.dto';
 import { parseAssemblyImport, parseAssemblyRows } from '@fabxpert/shared/assemblyImport';
-import { assemblyListWeight } from '@fabxpert/shared/assemblyProgress';
+import {
+  assemblyExcludedActivityIds,
+  assemblyListWeight,
+} from '@fabxpert/shared/assemblyProgress';
 import { toProfileKey } from '@fabxpert/shared/steelProfile';
 import { notDeleted } from '../common/prisma/soft-delete.util';
 import {
@@ -181,13 +184,20 @@ export class AssemblyService {
     projectId: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const assemblies = await this.findAllForProject(actor, projectId, {});
-    const project = await this.prisma.project.findUniqueOrThrow({
-      where: { id: projectId },
-      select: { code: true },
-    });
+    const [project, activities] = await Promise.all([
+      this.prisma.project.findUniqueOrThrow({
+        where: { id: projectId },
+        select: { code: true, untrackedActivities: { select: { activityId: true } } },
+      }),
+      this.prisma.activity.findMany({ select: { id: true, tracksAssemblies: true } }),
+    ]);
+    const excludedActivityIds = assemblyExcludedActivityIds(
+      activities,
+      project.untrackedActivities.map((row) => row.activityId),
+    );
 
     return {
-      buffer: await buildAssemblyExportXlsx(assemblies),
+      buffer: await buildAssemblyExportXlsx(assemblies, excludedActivityIds),
       filename: buildAssemblyExportFilename(project.code),
     };
   }

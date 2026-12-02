@@ -130,14 +130,17 @@ export type AssemblyTrackedActivity = { id: string; name: string; color: string 
  * The activities that have reported pieces on this list, one column each.
  * There is no per-project list of steps, so the steps are whatever the shop
  * has logged so far — a project that only started cutting shows one column.
+ * `excludedActivityIds` drops the ones that no longer track assemblies here:
+ * their logged pieces stay on record but no longer decide what is finished.
  */
 export function assemblyTrackedActivities(
   assemblies: Pick<ProjectAssemblyDto, 'progress'>[],
+  excludedActivityIds: ReadonlySet<string> = new Set(),
 ): AssemblyTrackedActivity[] {
   const byId = new Map<string, AssemblyTrackedActivity>();
   for (const assembly of assemblies) {
     for (const entry of assembly.progress) {
-      if (!byId.has(entry.activityId)) {
+      if (!byId.has(entry.activityId) && !excludedActivityIds.has(entry.activityId)) {
         byId.set(entry.activityId, {
           id: entry.activityId,
           name: entry.activityName,
@@ -147,6 +150,20 @@ export function assemblyTrackedActivities(
     }
   }
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ro-RO'));
+}
+
+/**
+ * The activities whose pieces do not count on this project: switched off for
+ * assemblies everywhere, or unticked on the project itself.
+ */
+export function assemblyExcludedActivityIds(
+  activities: Pick<ActivityDto, 'id' | 'tracksAssemblies'>[],
+  untrackedActivityIds: readonly string[],
+): Set<string> {
+  return new Set([
+    ...untrackedActivityIds,
+    ...activities.filter((activity) => !activity.tracksAssemblies).map((activity) => activity.id),
+  ]);
 }
 
 /** Done for every tracked step. With nothing logged yet, nothing counts as done. */

@@ -3,12 +3,15 @@
 import {
   ApiError,
   assemblyDoneForActivity,
+  assemblyExcludedActivityIds,
   assemblyListWeight,
   assemblyTrackedActivities,
   createProjectAssembly,
   exportProjectAssembliesXlsx,
   isAssemblyComplete,
   deleteProjectAssembly,
+  getProject,
+  listActivities,
   listProjectAssemblies,
   importProjectAssemblies,
   updateProjectAssembly,
@@ -97,6 +100,11 @@ function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
   const next = { ...record };
   delete next[key];
   return next;
+}
+
+async function loadExcludedActivityIds(projectId: string): Promise<Set<string>> {
+  const [activities, project] = await Promise.all([listActivities(true), getProject(projectId)]);
+  return assemblyExcludedActivityIds(activities, project.untrackedActivityIds);
 }
 
 function hasProgress(assembly: ProjectAssemblyDto): boolean {
@@ -358,6 +366,8 @@ export function AssemblyListScreen({
   const [importOpen, setImportOpen] = useState(false);
   const [logging, setLogging] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  /** Activities whose pieces no longer decide what is finished on this project. */
+  const [excludedActivityIds, setExcludedActivityIds] = useState<ReadonlySet<string>>(new Set());
   /** Set while the log view writes; drives the blocking loader over the panel. */
   const [logBusyLabel, setLogBusyLabel] = useState<string | null>(null);
   const [pendingRows, setPendingRows] = useState<AssemblyImportRowDto[] | null>(null);
@@ -370,8 +380,12 @@ export function AssemblyListScreen({
     setError(null);
 
     try {
-      const rows = await listProjectAssemblies(projectId);
+      const [rows, excluded] = await Promise.all([
+        listProjectAssemblies(projectId),
+        variant === 'progress' ? loadExcludedActivityIds(projectId) : new Set<string>(),
+      ]);
       setAssemblies(rows);
+      setExcludedActivityIds(excluded);
       setDrafts(buildDrafts(rows));
       return rows;
     } catch (caught) {
@@ -382,7 +396,7 @@ export function AssemblyListScreen({
     } finally {
       setIsLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, variant]);
 
   useEffect(() => {
     if (!open) {
@@ -446,7 +460,7 @@ export function AssemblyListScreen({
   const removedAssemblies = assemblies.filter((assembly) => removedIds.has(assembly.id));
   const removedWithProgress = removedAssemblies.filter(hasProgress).length;
   const isProgress = variant === 'progress';
-  const trackedActivities = isProgress ? assemblyTrackedActivities(assemblies) : [];
+  const trackedActivities = isProgress ? assemblyTrackedActivities(assemblies, excludedActivityIds) : [];
   const completedIds = new Set(
     assemblies
       .filter((assembly) => isAssemblyComplete(assembly, trackedActivities))

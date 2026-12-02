@@ -648,6 +648,7 @@ export {
   assemblyHasOverDoneActivity,
   assemblyListWeight,
   assemblyEquivalentWeight,
+  assemblyExcludedActivityIds,
   assemblyTrackedActivities,
   isAssemblyComplete,
   projectProgressPercent,

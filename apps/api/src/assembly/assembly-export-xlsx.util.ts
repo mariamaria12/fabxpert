@@ -20,10 +20,14 @@ export function buildAssemblyExportFilename(projectCode: string): string {
 
 /**
  * The list as the screen shows it — same columns, one per tracked activity —
- * plus "Finalizat", ticked for marks done on every tracked activity.
+ * plus "Finalizat", ticked for marks done on every tracked activity. Activities
+ * in `excludedActivityIds` get no column and do not decide "Finalizat".
  */
-export async function buildAssemblyExportXlsx(assemblies: ProjectAssemblyDto[]): Promise<Buffer> {
-  const activities = assemblyTrackedActivities(assemblies);
+export async function buildAssemblyExportXlsx(
+  assemblies: ProjectAssemblyDto[],
+  excludedActivityIds: ReadonlySet<string>,
+): Promise<Buffer> {
+  const activities = assemblyTrackedActivities(assemblies, excludedActivityIds);
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Ansamble');
 
@@ -67,8 +71,7 @@ export async function buildAssemblyExportXlsx(assemblies: ProjectAssemblyDto[]):
       complete: complete ? 'DA' : '',
     });
 
-    row.getCell('length').numFmt = '0.##';
-    row.getCell('weightPerPiece').numFmt = '0.00';
+        row.getCell('weightPerPiece').numFmt = '0.00';
     const completeCell = row.getCell(completeColumn);
     completeCell.alignment = { horizontal: 'center' };
     if (complete) {
