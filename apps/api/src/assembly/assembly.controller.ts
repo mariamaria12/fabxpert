@@ -11,11 +11,12 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import {
   ASSEMBLY_LIST_STATUS_VALUES,
   createProjectAssemblySchema,
@@ -54,6 +55,21 @@ export class ProjectAssemblyController {
     @Query(new ZodValidationPipe(listQuerySchema)) query: z.infer<typeof listQuerySchema>,
   ) {
     return this.assemblyService.findAllForProject(req.user, projectId, query);
+  }
+
+  @Get('export.xlsx')
+  async exportXlsx(
+    @Req() req: Request & { user: AuthenticatedUser },
+    @Param('projectId', new ZodValidationPipe(idParamSchema)) projectId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.assemblyService.exportXlsx(req.user, projectId);
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+    res.send(buffer);
   }
 
   @Post()

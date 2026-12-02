@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, requestBlob } from './client';
 import type {
   AssemblyImportResult,
   AssemblyListStatus,
@@ -68,6 +68,11 @@ export function setAssemblyManualProgress(
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** The whole list as a workbook, with a column marking the finished marks. */
+export function exportProjectAssembliesXlsx(projectId: string) {
+  return requestBlob(`/projects/${projectId}/assemblies/export.xlsx`);
 }
 
 export function updateProjectAssembly(id: string, input: UpdateProjectAssemblyInput) {

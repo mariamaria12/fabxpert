@@ -595,6 +595,7 @@ export {
   createProjectAssembly,
   importProjectAssemblies,
   setAssemblyManualProgress,
+  exportProjectAssembliesXlsx,
   updateProjectAssembly,
   deleteProjectAssembly,
   previewAssembliesFromText,
@@ -647,10 +648,16 @@ export {
   assemblyHasOverDoneActivity,
   assemblyListWeight,
   assemblyEquivalentWeight,
+  assemblyTrackedActivities,
+  isAssemblyComplete,
   projectProgressPercent,
   formatProjectProgress,
 } from './assemblyProgress';
-export type { AssemblyListWeight, ProjectProgressInput } from './assemblyProgress';
+export type {
+  AssemblyListWeight,
+  AssemblyTrackedActivity,
+  ProjectProgressInput,
+} from './assemblyProgress';
 export {
   PROGRESS_CALIBRATION_BOUNDS,
   computeProgressCalibration,

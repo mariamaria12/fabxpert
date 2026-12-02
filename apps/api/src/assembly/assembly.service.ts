@@ -29,6 +29,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { doneForActivity, loadAssemblyProgress } from './assembly-progress.util';
+import {
+  buildAssemblyExportFilename,
+  buildAssemblyExportXlsx,
+} from './assembly-export-xlsx.util';
 import { readWorkbookPreview } from './assembly-workbook.util';
 
 /**
@@ -169,6 +173,23 @@ export class AssemblyService {
     const dtos = rows.map((row) => toAssemblyDto(row, progressByAssembly.get(row.id) ?? []));
 
     return this.applyStatusFilter(dtos, filters);
+  }
+
+  /** The whole list as a workbook, named after the project code. */
+  async exportXlsx(
+    actor: AuthenticatedUser,
+    projectId: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const assemblies = await this.findAllForProject(actor, projectId, {});
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { code: true },
+    });
+
+    return {
+      buffer: await buildAssemblyExportXlsx(assemblies),
+      filename: buildAssemblyExportFilename(project.code),
+    };
   }
 
   /**

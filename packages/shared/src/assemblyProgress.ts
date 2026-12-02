@@ -123,3 +123,41 @@ export function projectProgressPercent({
 export function formatProjectProgress(percent: number): string {
   return `${Math.floor(percent)}%`;
 }
+
+export type AssemblyTrackedActivity = { id: string; name: string; color: string | null };
+
+/**
+ * The activities that have reported pieces on this list, one column each.
+ * There is no per-project list of steps, so the steps are whatever the shop
+ * has logged so far — a project that only started cutting shows one column.
+ */
+export function assemblyTrackedActivities(
+  assemblies: Pick<ProjectAssemblyDto, 'progress'>[],
+): AssemblyTrackedActivity[] {
+  const byId = new Map<string, AssemblyTrackedActivity>();
+  for (const assembly of assemblies) {
+    for (const entry of assembly.progress) {
+      if (!byId.has(entry.activityId)) {
+        byId.set(entry.activityId, {
+          id: entry.activityId,
+          name: entry.activityName,
+          color: entry.activityColor,
+        });
+      }
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ro-RO'));
+}
+
+/** Done for every tracked step. With nothing logged yet, nothing counts as done. */
+export function isAssemblyComplete(
+  assembly: Pick<ProjectAssemblyDto, 'progress' | 'quantity'>,
+  activities: Pick<AssemblyTrackedActivity, 'id'>[],
+): boolean {
+  return (
+    activities.length > 0 &&
+    activities.every(
+      (activity) => assemblyDoneForActivity(assembly, activity.id) >= assembly.quantity,
+    )
+  );
+}

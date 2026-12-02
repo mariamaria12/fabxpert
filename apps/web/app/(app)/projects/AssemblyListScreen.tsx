@@ -4,7 +4,10 @@ import {
   ApiError,
   assemblyDoneForActivity,
   assemblyListWeight,
+  assemblyTrackedActivities,
   createProjectAssembly,
+  exportProjectAssembliesXlsx,
+  isAssemblyComplete,
   deleteProjectAssembly,
   listProjectAssemblies,
   importProjectAssemblies,
@@ -21,6 +24,7 @@ import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { WeldingLoader } from '@/components/WeldingLoader';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
+import { downloadBlobFile } from '@/utils/downloadBlobFile';
 import { formatWorkbookParts } from '@/utils/projectComplexity';
 import { formatProjectWeight } from '@/utils/projectWeight';
 import { AssemblyImportScreen } from './AssemblyImportScreen';
@@ -97,42 +101,6 @@ function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 function hasProgress(assembly: ProjectAssemblyDto): boolean {
   return assembly.progress.some((entry) => entry.quantityDone > 0);
-}
-
-type TrackedActivity = { id: string; name: string; color: string | null };
-
-/**
- * The activities that have reported pieces on this list, one column each.
- * There is no per-project list of steps, so the steps are whatever the shop
- * has logged so far — a project that only started cutting shows one column.
- */
-function trackedActivitiesOf(assemblies: ProjectAssemblyDto[]): TrackedActivity[] {
-  const byId = new Map<string, TrackedActivity>();
-  for (const assembly of assemblies) {
-    for (const entry of assembly.progress) {
-      if (!byId.has(entry.activityId)) {
-        byId.set(entry.activityId, {
-          id: entry.activityId,
-          name: entry.activityName,
-          color: entry.activityColor,
-        });
-      }
-    }
-  }
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ro-RO'));
-}
-
-/** Done for every tracked step. With nothing logged yet, nothing counts as done. */
-function isAssemblyComplete(
-  assembly: ProjectAssemblyDto,
-  activities: TrackedActivity[],
-): boolean {
-  return (
-    activities.length > 0 &&
-    activities.every(
-      (activity) => assemblyDoneForActivity(assembly, activity.id) >= assembly.quantity,
-    )
-  );
 }
 
 type ParsedCell = { ok: true; value: number | null } | { ok: false };
@@ -389,6 +357,7 @@ export function AssemblyListScreen({
   const [isSaving, setIsSaving] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   /** Set while the log view writes; drives the blocking loader over the panel. */
   const [logBusyLabel, setLogBusyLabel] = useState<string | null>(null);
   const [pendingRows, setPendingRows] = useState<AssemblyImportRowDto[] | null>(null);
@@ -477,7 +446,7 @@ export function AssemblyListScreen({
   const removedAssemblies = assemblies.filter((assembly) => removedIds.has(assembly.id));
   const removedWithProgress = removedAssemblies.filter(hasProgress).length;
   const isProgress = variant === 'progress';
-  const trackedActivities = isProgress ? trackedActivitiesOf(assemblies) : [];
+  const trackedActivities = isProgress ? assemblyTrackedActivities(assemblies) : [];
   const completedIds = new Set(
     assemblies
       .filter((assembly) => isAssemblyComplete(assembly, trackedActivities))
@@ -548,6 +517,18 @@ export function AssemblyListScreen({
     });
     setInvalidCells((current) => omitKey(current, id));
     setError(null);
+  }
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await exportProjectAssembliesXlsx(projectId);
+      downloadBlobFile(blob, filename ?? 'ansamble.xlsx');
+    } catch (caught) {
+      showToast(apiErrorToastMessage(caught), 'error');
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   async function handleSave() {
@@ -893,6 +874,19 @@ export function AssemblyListScreen({
                     className="rounded p-1 text-text-muted transition-colors hover:bg-surface-raised hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <i className="ti ti-pencil text-lg" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Descarcă lista de ansamble"
+                    title="Descarcă lista de ansamble"
+                    disabled={isBusy || isLoading || isExporting || assemblies.length === 0}
+                    onClick={() => void handleExport()}
+                    className="rounded p-1 text-text-muted transition-colors hover:bg-surface-raised hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <i
+                      className={`ti ${isExporting ? 'ti-loader-2 animate-spin' : 'ti-download'} text-lg`}
+                      aria-hidden="true"
+                    />
                   </button>
                 </>
               )}
