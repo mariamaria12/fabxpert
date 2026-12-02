@@ -4,11 +4,76 @@ export function normalizePastedCell(value: string): string {
   return missingMarkers.has(trimmed) ? '' : trimmed;
 }
 
+/**
+ * Splits clipboard text from Excel into rows of trimmed cells. Excel wraps a
+ * cell in double quotes when it holds a line break, tab or quote (written
+ * as ""), so a quoted cell may span several lines.
+ */
 export function parseTabSeparatedRows(text: string): string[][] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.split('\t').map((cell) => cell.trim()))
-    .filter((row) => row.some((cell) => cell.length > 0));
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let i = 0;
+
+  const endCell = () => {
+    row.push(cell.trim());
+    cell = '';
+  };
+  const endRow = () => {
+    endCell();
+    rows.push(row);
+    row = [];
+  };
+
+  while (i < text.length) {
+    const char = text[i];
+
+    if (char === '"' && cell.trim() === '') {
+      // Quoted cell: read up to the closing quote, "" stands for one quote.
+      let value = '';
+      let j = i + 1;
+      let closed = false;
+      while (j < text.length) {
+        if (text[j] === '"') {
+          if (text[j + 1] === '"') {
+            value += '"';
+            j += 2;
+            continue;
+          }
+          closed = true;
+          j += 1;
+          break;
+        }
+        value += text[j];
+        j += 1;
+      }
+      const next = text[j];
+      if (closed && (next === undefined || next === '\t' || next === '\n' || next === '\r')) {
+        cell = value;
+        i = j;
+        continue;
+      }
+      // Not a real quoted cell (e.g. `"abc"def`): keep the quote as text.
+    }
+
+    if (char === '\t') {
+      endCell();
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') {
+        i += 1;
+      }
+      endRow();
+    } else {
+      cell += char;
+    }
+    i += 1;
+  }
+
+  if (cell !== '' || row.length > 0) {
+    endRow();
+  }
+
+  return rows.filter((cells) => cells.some((value) => value.length > 0));
 }
 
 export function pickDataRow(

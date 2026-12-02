@@ -37,7 +37,7 @@ import {
 } from 'react';
 import { AssemblyImportScreen } from './AssemblyImportScreen';
 import { AssemblyListScreen } from './AssemblyListScreen';
-import { parseExcelProjectPaste } from './parseExcelProjectPaste';
+import { excelPasteWarningsFor, parseExcelProjectPaste } from './parseExcelProjectPaste';
 import { TrackedActivitiesField } from './TrackedActivitiesField';
 import { AssemblyIcon } from '@/components/AssemblyIcon';
 import { ColorField } from '@/components/ColorField';
@@ -332,7 +332,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const [excelPasteError, setExcelPasteError] = useState<string | null>(null);
   const [excelPasteSuccess, setExcelPasteSuccess] = useState<string | null>(null);
   const [excelUsedFirstRowOnly, setExcelUsedFirstRowOnly] = useState(false);
-  const [excelExtraColumnsIgnored, setExcelExtraColumnsIgnored] = useState(false);
+  const [excelPasteWarnings, setExcelPasteWarnings] = useState<string[]>([]);
   const [unmatchedClientName, setUnmatchedClientName] = useState<string | null>(null);
   const [creatingClient, setCreatingClient] = useState(false);
 
@@ -418,7 +418,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       setExcelPasteError(null);
       setExcelPasteSuccess(null);
       setExcelUsedFirstRowOnly(false);
-      setExcelExtraColumnsIgnored(false);
+      setExcelPasteWarnings([]);
       setUnmatchedClientName(null);
       setCreatingClient(false);
       return;
@@ -635,7 +635,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       setExcelPasteError(result.error);
       setExcelPasteSuccess(null);
       setExcelUsedFirstRowOnly(false);
-      setExcelExtraColumnsIgnored(false);
+      setExcelPasteWarnings([]);
       return;
     }
 
@@ -650,6 +650,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       status: result.values.status,
       startDate: result.values.startDate,
       dueDate: result.values.dueDate,
+      finisaj: result.values.finisaj,
       companyId: matchedCompany?.id ?? '',
     }));
     setFieldErrors({});
@@ -658,7 +659,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     setExcelPasteError(null);
     setExcelPasteSuccess('Câmpurile au fost precompletate din Excel.');
     setExcelUsedFirstRowOnly(result.usedFirstRowOnly);
-    setExcelExtraColumnsIgnored(result.extraColumnsIgnored);
+    setExcelPasteWarnings(excelPasteWarningsFor(result));
     setUnmatchedClientName(
       result.values.clientName && !matchedCompany ? result.values.clientName : null,
     );
@@ -1010,11 +1011,11 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             {excelUsedFirstRowOnly && (
               <p className="mt-1 text-xs text-text-muted">Am folosit doar primul rând.</p>
             )}
-            {excelExtraColumnsIgnored && (
-              <p className="mt-1 text-xs text-text-muted">
-                Coloanele suplimentare au fost ignorate.
+            {excelPasteWarnings.map((warning) => (
+              <p key={warning} className="mt-1 text-xs text-warning-text">
+                {warning}
               </p>
-            )}
+            ))}
           </div>
         )}
 
