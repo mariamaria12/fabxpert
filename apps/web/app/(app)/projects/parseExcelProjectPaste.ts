@@ -11,6 +11,9 @@ import { normalizeSearchText } from '@/utils/searchText';
  * 1-based columns of the "COMENZI 2026" sheet in the project register.
  * Columns 1–15 are the same in every version of the register; `projectCode`
  * was added in December 2026, so older rows have "Obs." in its place.
+ * What people paste often starts a few columns later (in practice without
+ * "Nr. crt." and "Data primirii"), so `locateRegisterOffset` finds where the
+ * row really starts before these are read.
  */
 const COL = {
   startDate: 8,
@@ -23,7 +26,11 @@ const COL = {
   projectCode: 16,
 } as const;
 
-const MIN_COLUMNS = COL.name;
+/** How far a pasted row may start after column 1 of the register. */
+const MAX_LEADING_COLUMNS_MISSING = 7;
+
+/** "20261202_AG CON INVEST SRL#151-26_FAB_…" — the register's folder name. */
+const FOLDER_NAME_PATTERN = /^\d{8}_/;
 
 /** "AG-151", "ȘT-152", "AG-151A" — the shape of the register's "Cod proiect". */
 const PROJECT_CODE_PATTERN = /^[\p{L}\d]+-[\p{L}\d/]+$/u;
@@ -52,15 +59,18 @@ export type ParseExcelProjectPasteResult =
   | { ok: false; error: string };
 
 const WRONG_FORMAT_ERROR =
-  'Rândul nu corespunde coloanelor din registrul de evidență. Copiază rândul întreg, începând cu coloana „Nr. crt.”.';
+  'Rândul nu corespunde coloanelor din registrul de evidență. Copiază rândul întreg, inclusiv coloanele Client și Nume folder/fișier.';
 
 function looksLikeProjectHeaderRow(cells: string[]): boolean {
   const joined = normalizeSearchText(cells.join('\t'));
   return joined.includes('nume folder') || joined.includes('data primirii');
 }
 
-function cellAt(cells: string[], oneBasedIndex: number): string {
-  return normalizePastedCell(cells[oneBasedIndex - 1] ?? '');
+type RegisterRow = { cells: string[]; offset: number };
+
+/** Cell at a register column, `offset` columns earlier in the pasted row. */
+function cellAt(row: RegisterRow, column: number): string {
+  return normalizePastedCell(row.cells[column - 1 - row.offset] ?? '');
 }
 
 /**
@@ -92,12 +102,45 @@ function looksLikeDateOrNumber(value: string): boolean {
   return /^[\d\s.,/-]+$/.test(value);
 }
 
+/** Dates (or nothing) under the date columns and a name under the client column. */
+function fitsRegisterColumns(row: RegisterRow): boolean {
+  const client = cellAt(row, COL.client);
+  const dateCells = [cellAt(row, COL.startDate), cellAt(row, COL.dueDate)];
+  return (
+    client !== '' &&
+    !looksLikeDateOrNumber(client) &&
+    dateCells.every((cell) => !cell || looksLikeDateOrNumber(cell))
+  );
+}
+
+/**
+ * How many leading register columns are missing from the pasted row. The
+ * folder name has a fixed shape and sits in column 15, so it pins the row
+ * down; without it, the first shift that puts dates and a client in place wins.
+ */
+function locateRegisterOffset(cells: string[]): number | null {
+  const folderIndex = cells.findIndex((cell) => FOLDER_NAME_PATTERN.test(cell));
+  if (folderIndex >= 0) {
+    const offset = COL.folderName - 1 - folderIndex;
+    if (offset >= 0 && offset <= MAX_LEADING_COLUMNS_MISSING) {
+      return offset;
+    }
+  }
+
+  for (let offset = 0; offset <= MAX_LEADING_COLUMNS_MISSING; offset += 1) {
+    if (fitsRegisterColumns({ cells, offset })) {
+      return offset;
+    }
+  }
+  return null;
+}
+
 /**
  * "Cod proiect" when the row has it, else the internal number. In the July
  * register column 16 is "Obs.", so it only counts as a code when it looks like
  * one or when the folder name (column 15) ends with it, as the register builds it.
  */
-function pickProjectCode(row: string[]): { code: string; fromInternalNumber: boolean } {
+function pickProjectCode(row: RegisterRow): { code: string; fromInternalNumber: boolean } {
   const projectCode = cellAt(row, COL.projectCode);
   const folderName = cellAt(row, COL.folderName);
   if (
@@ -117,12 +160,14 @@ export function parseExcelProjectPaste(text: string): ParseExcelProjectPasteResu
     return { ok: false, error: 'Nu am putut interpreta rândul copiat din Excel.' };
   }
 
-  const { dataRow, dataRowIndex } = picked;
+  const { dataRow: cells, dataRowIndex } = picked;
+  const offset = locateRegisterOffset(cells);
 
-  if (dataRow.length < MIN_COLUMNS) {
+  if (offset === null || cells.length < COL.name - offset) {
     return { ok: false, error: WRONG_FORMAT_ERROR };
   }
 
+  const dataRow: RegisterRow = { cells, offset };
   const name = cellAt(dataRow, COL.name);
   const { code, fromInternalNumber } = pickProjectCode(dataRow);
   const clientName = cellAt(dataRow, COL.client);
@@ -165,10 +210,10 @@ export function excelPasteWarningsFor(
 ): string[] {
   const warnings: string[] = [];
   if (result.unreadStartDate) {
-    warnings.push('Nu am putut citi data lansării (coloana 8) — completează Data start manual.');
+    warnings.push('Nu am putut citi data lansării în execuție — completează Data start manual.');
   }
   if (result.unreadDueDate) {
-    warnings.push('Nu am putut citi data finalizării (coloana 9) — completează Termenul manual.');
+    warnings.push('Nu am putut citi data estimată a finalizării — completează Termenul manual.');
   }
   if (result.codeFromInternalNumber) {
     warnings.push(

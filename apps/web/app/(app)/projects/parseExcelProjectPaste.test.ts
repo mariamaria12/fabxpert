@@ -66,9 +66,32 @@ test('skips a pasted header row, as Excel quotes its multi-line titles', () => {
   assert.equal(result.values.code, 'AG-151');
 });
 
+test('reads a row pasted without the first two columns', () => {
+  // What the register actually gives when copied: no "Nr. crt." and "Data primirii".
+  const result = parseExcelProjectPaste(decemberRow.split('\t').slice(2).join('\t'));
+  assert.ok(result.ok);
+  assert.deepEqual(excelPasteWarningsFor(result), []);
+  assert.equal(result.values.code, 'AG-151');
+  assert.equal(result.values.clientName, 'AG CON INVEST SRL');
+  assert.equal(result.values.startDate, '2026-12-02');
+  assert.equal(result.values.name, 'Scara exterioara');
+  assert.equal(result.values.finisaj, 'RAL7032');
+});
+
+test('finds the row start without a folder name', () => {
+  const cells = julyRow.split('\t');
+  cells[14] = '';
+  const result = parseExcelProjectPaste(cells.slice(2).join('\t'));
+  assert.ok(result.ok);
+  assert.equal(result.values.clientName, 'MIMO');
+  assert.equal(result.values.startDate, '2025-12-22');
+  assert.equal(result.values.code, '1-26');
+});
+
 test('rejects a row whose columns are shifted', () => {
-  // Two extra cells in front: a date lands where the client should be.
-  assert.equal(parseExcelProjectPaste(`x\ty\t${decemberRow}`).ok, false);
+  // Copied from the client onwards: the dates are not in the row at all.
+  const fromClient = decemberRow.split('\t').slice(9).join('\t');
+  assert.equal(parseExcelProjectPaste(fromClient).ok, false);
 });
 
 test('flags unreadable dates but keeps the rest of the row', () => {
