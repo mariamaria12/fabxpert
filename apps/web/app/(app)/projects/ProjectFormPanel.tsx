@@ -646,6 +646,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     setValues((current) => ({
       ...current,
       name: result.values.name,
+      denumireLucrare: result.values.denumireLucrare,
       code: result.values.code,
       status: result.values.status,
       startDate: result.values.startDate,

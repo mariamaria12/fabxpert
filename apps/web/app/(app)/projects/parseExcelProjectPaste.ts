@@ -20,7 +20,7 @@ const COL = {
   dueDate: 9,
   client: 10,
   internalNumber: 11,
-  name: 13,
+  internalName: 13,
   finisaj: 14,
   folderName: 15,
   projectCode: 16,
@@ -36,7 +36,10 @@ const FOLDER_NAME_PATTERN = /^\d{8}_/;
 const PROJECT_CODE_PATTERN = /^[\p{L}\d]+-[\p{L}\d/]+$/u;
 
 export type ParsedExcelProjectValues = {
+  /** "Nume folder/fișier"; the internal name when the folder is not named yet. */
   name: string;
+  /** "Nume intern proiect (Denumire lucrare)". */
+  denumireLucrare: string;
   code: string;
   clientName: string;
   startDate: string;
@@ -163,12 +166,13 @@ export function parseExcelProjectPaste(text: string): ParseExcelProjectPasteResu
   const { dataRow: cells, dataRowIndex } = picked;
   const offset = locateRegisterOffset(cells);
 
-  if (offset === null || cells.length < COL.name - offset) {
+  if (offset === null || cells.length < COL.internalName - offset) {
     return { ok: false, error: WRONG_FORMAT_ERROR };
   }
 
   const dataRow: RegisterRow = { cells, offset };
-  const name = cellAt(dataRow, COL.name);
+  const denumireLucrare = cellAt(dataRow, COL.internalName);
+  const name = cellAt(dataRow, COL.folderName) || denumireLucrare;
   const { code, fromInternalNumber } = pickProjectCode(dataRow);
   const clientName = cellAt(dataRow, COL.client);
 
@@ -190,6 +194,7 @@ export function parseExcelProjectPaste(text: string): ParseExcelProjectPasteResu
     ok: true,
     values: {
       name,
+      denumireLucrare,
       code,
       clientName,
       startDate,

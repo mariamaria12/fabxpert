@@ -30,7 +30,8 @@ test('reads a row from the December register', () => {
   assert.ok(result.ok);
   assert.deepEqual(excelPasteWarningsFor(result), []);
   assert.deepEqual(result.values, {
-    name: 'Scara exterioara',
+    name: '20261202_AG CON INVEST SRL#151-26_FAB_Scara exterioara_RAL7032_AG-151',
+    denumireLucrare: 'Scara exterioara',
     code: 'AG-151',
     clientName: 'AG CON INVEST SRL',
     startDate: '2026-12-02',
@@ -74,7 +75,8 @@ test('reads a row pasted without the first two columns', () => {
   assert.equal(result.values.code, 'AG-151');
   assert.equal(result.values.clientName, 'AG CON INVEST SRL');
   assert.equal(result.values.startDate, '2026-12-02');
-  assert.equal(result.values.name, 'Scara exterioara');
+  assert.equal(result.values.denumireLucrare, 'Scara exterioara');
+  assert.match(result.values.name, /^20261202_AG CON INVEST SRL/);
   assert.equal(result.values.finisaj, 'RAL7032');
 });
 
@@ -86,6 +88,8 @@ test('finds the row start without a folder name', () => {
   assert.equal(result.values.clientName, 'MIMO');
   assert.equal(result.values.startDate, '2025-12-22');
   assert.equal(result.values.code, '1-26');
+  // No folder name yet: the internal name stands in as the project name.
+  assert.equal(result.values.name, 'BT_Cluj-Napoca');
 });
 
 test('rejects a row whose columns are shifted', () => {
