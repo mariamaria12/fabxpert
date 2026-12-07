@@ -96,6 +96,33 @@ This is what the panou button calls. It reports `pushDeviceCount`, so you can te
 "delivered" apart from "that person never allowed notifications". Pressing it twice
 sends twice — nothing deduplicates, by design.
 
+## MCP server for Claude (optional)
+
+The read-only MCP server (`feature-docs/mcp-server.md`) stays off until
+`MCP_PUBLIC_BASE_URL` is set: without it `/mcp`, `/oauth/token`, `/oauth/revoke`, the
+`/.well-known/oauth-*` documents and `/mcp-admin/*` answer `404`.
+
+| Variable | Value |
+|----------|-------|
+| `MCP_PUBLIC_BASE_URL` | The **web app's** public origin, no trailing slash — the address admins give Claude, `https://fabxpert-web.vercel.app`. Claude reaches the API through the web app's rewrites, so this is not the Railway URL. |
+| `MCP_AUTHORIZE_URL` | Leave unset. Defaults to `${MCP_PUBLIC_BASE_URL}/oauth/authorize` (the consent page). |
+| `MCP_OAUTH_CLIENT_ID` | Leave unset. Defaults to `fabxpert-claude`. |
+| `MCP_OAUTH_REDIRECT_URIS` | Leave unset. Defaults to Claude's two callback URLs. |
+
+The rewrites live in `apps/web/next.config.ts` and exist only when `NEXT_PUBLIC_API_URL`
+on Vercel is the absolute Railway URL. After deploying both apps, check from any machine:
+
+```bash
+curl -s https://fabxpert-web.vercel.app/.well-known/oauth-protected-resource/mcp
+```
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://fabxpert-web.vercel.app/mcp
+```
+
+Expected: the metadata JSON, then `401`. If the public address ever changes, the variable
+changes with it and every admin has to add the connector in Claude again.
+
 ## Healthcheck
 
 `GET /health` → `{ "status": "ok" }` (no auth). Railway `healthcheckPath`: `/health`.

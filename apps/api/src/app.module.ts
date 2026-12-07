@@ -15,6 +15,7 @@ import { ProjectModule } from './project/project.module';
 import { ReportsModule } from './reports/reports.module';
 import { TimesheetModule } from './timesheet/timesheet.module';
 import { LeaveModule } from './leave/leave.module';
+import { McpModule } from './mcp/mcp.module';
 import { OvertimeModule } from './overtime/overtime.module';
 import { NotificationModule } from './notification/notification.module';
 import { PollModule } from './poll/poll.module';
@@ -41,6 +42,7 @@ import { PrismaModule } from './prisma/prisma.module';
     NotificationModule,
     PollModule,
     TaskModule,
+    McpModule,
   ],
   controllers: [AppController],
   providers: [

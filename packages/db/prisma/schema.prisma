@@ -87,6 +87,18 @@ enum TaskEventType {
   PRIORITY_CHANGED
 }
 
+enum OauthTokenType {
+  ACCESS
+  REFRESH
+}
+
+enum McpCallOutcome {
+  OK
+  INVALID_INPUT
+  RATE_LIMITED
+  ERROR
+}
+
 // ---------------------------------------------------------------------------
 // EmployeeRole
 // Admin-managed lookup table for job roles (e.g. "Sudor", "Vopsitor").
@@ -231,6 +243,10 @@ model User {
   createdTasks  Task[]        @relation("TaskAuthor")
   taskComments  TaskComment[]
   taskEvents    TaskEvent[]
+
+  oauthAuthorizationCodes OauthAuthorizationCode[]
+  oauthGrants             OauthGrant[]
+  mcpCallLogs             McpCallLog[]
 
   @@map("users")
 }
@@ -992,4 +1008,98 @@ model TaskEvent {
 
   @@index([taskId, createdAt])
   @@map("task_events")
+}
+
+// ---------------------------------------------------------------------------
+// OAuth for the read-only MCP server (see feature-docs/mcp-server.md).
+// Codes and tokens are stored hashed (SHA-256); the plain value is shown once,
+// to the client, and never kept.
+// ---------------------------------------------------------------------------
+
+/// One-time code handed to the client after the user approves; traded for tokens.
+model OauthAuthorizationCode {
+  id            String    @id @default(uuid())
+  codeHash      String    @unique
+  clientId      String
+  redirectUri   String
+  /// PKCE challenge (S256) the token request must match.
+  codeChallenge String
+  /// The MCP server URL the tokens are issued for.
+  resource      String
+  scope         String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Set when the code is exchanged, so a replayed code can revoke that grant.
+  grantId String?
+  grant   OauthGrant? @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_authorization_codes")
+}
+
+/// One connection: a user who approved a client. Revoking it kills its tokens.
+model OauthGrant {
+  id         String    @id @default(uuid())
+  clientId   String
+  resource   String
+  scope      String
+  /// When the newest refresh token expires; a grant past it is dead.
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokens   OauthToken[]
+  codes    OauthAuthorizationCode[]
+  callLogs McpCallLog[]
+
+  @@index([userId])
+  @@map("oauth_grants")
+}
+
+model OauthToken {
+  id        String         @id @default(uuid())
+  tokenHash String         @unique
+  type      OauthTokenType
+  expiresAt DateTime
+  /// Refresh tokens only: set on first use. Presenting it again is tolerated for
+  /// a minute (a client retrying), then revokes the grant.
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  grantId String
+  grant   OauthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([expiresAt])
+  @@map("oauth_tokens")
+}
+
+/// Audit trail: one row per MCP tool call.
+model McpCallLog {
+  id         String         @id @default(uuid())
+  tool       String
+  arguments  Json
+  outcome    McpCallOutcome
+  rowCount   Int?
+  durationMs Int
+  createdAt  DateTime       @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  grantId String?
+  grant   OauthGrant? @relation(fields: [grantId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("mcp_call_logs")
 }

@@ -32,6 +32,36 @@ const nextConfig: NextConfig = {
         source: '/api/:path*',
         destination: `${upstream}/:path*`,
       },
+      // The MCP server and its OAuth endpoints live on the API but must be
+      // reachable on this origin (feature-docs/mcp-server.md). `/oauth/authorize`
+      // is missing on purpose: that one is a page of this app.
+      { source: '/mcp', destination: `${upstream}/mcp` },
+      { source: '/oauth/token', destination: `${upstream}/oauth/token` },
+      { source: '/oauth/revoke', destination: `${upstream}/oauth/revoke` },
+      {
+        source: '/.well-known/oauth-protected-resource',
+        destination: `${upstream}/.well-known/oauth-protected-resource`,
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/:path*',
+        destination: `${upstream}/.well-known/oauth-protected-resource/:path*`,
+      },
+      {
+        source: '/.well-known/oauth-authorization-server',
+        destination: `${upstream}/.well-known/oauth-authorization-server`,
+      },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        // The consent screen must never be shown inside another site's frame.
+        source: '/oauth/authorize',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
     ];
   },
   async redirects() {

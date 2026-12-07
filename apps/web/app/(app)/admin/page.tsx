@@ -29,6 +29,7 @@ import {
   type AdminTab,
 } from './adminTabs';
 import { CommunicationTab } from './CommunicationTab';
+import { McpTab } from './McpTab';
 import { UsersTab } from './UsersTab';
 import { AssemblyIcon } from '@/components/AssemblyIcon';
 import { LookupManager } from '@/components/LookupManager';
@@ -208,6 +209,12 @@ export default function AdminPage() {
               getDotColor={(item) => item.color ?? 'var(--color-border-subtle)'}
               flag={ACTIVITY_ASSEMBLY_FLAG}
             />
+          </div>
+        )}
+
+        {activatedTabs.has('claude') && (
+          <div hidden={activeTab !== 'claude'}>
+            <McpTab active={activeTab === 'claude'} />
           </div>
         )}
       </div>

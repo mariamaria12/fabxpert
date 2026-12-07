@@ -6,6 +6,15 @@ import { useEffect, useState } from 'react';
 import { getCredentialInputAutofillProps } from '@/components/inputAutofill';
 import { clearCachedSessionUser } from '@/utils/sessionUserCache';
 
+/** The only place login may send someone back to; anything else is ignored. */
+function readReturnPath(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const next = new URLSearchParams(window.location.search).get('next');
+  return next && next.startsWith('/oauth/authorize?') ? next : null;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
@@ -24,7 +33,7 @@ export default function LoginPage() {
     getMe()
       .then((me) => {
         if (!cancelled && me.role === 'ADMIN') {
-          router.replace('/');
+          router.replace(readReturnPath() ?? '/');
         }
       })
       .catch(() => {
@@ -55,7 +64,7 @@ export default function LoginPage() {
       const me = await getMe();
 
       if (me.role === 'ADMIN') {
-        router.replace('/');
+        router.replace(readReturnPath() ?? '/');
         return;
       }
 

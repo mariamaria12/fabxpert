@@ -1,0 +1,36 @@
+import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import type { McpCallLogDto, McpConnectionDto, McpSetupDto } from '@fabxpert/shared/dto/mcp.dto';
+import type { PaginatedResponse } from '@fabxpert/shared/dto/pagination.dto';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { parsePagination } from '../common/pagination/parse-pagination.util';
+import { McpAdminService } from './mcp-admin.service';
+
+/** Behind the admin screen: who is connected to Claude and what was asked. */
+@Controller('mcp-admin')
+@Roles('ADMIN')
+export class McpAdminController {
+  constructor(private readonly admin: McpAdminService) {}
+
+  @Get('setup')
+  getSetup(): McpSetupDto {
+    return this.admin.getSetup();
+  }
+
+  @Get('connections')
+  listConnections(): Promise<McpConnectionDto[]> {
+    return this.admin.listConnections();
+  }
+
+  @Post('connections/:id/revoke')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  revokeConnection(@Param('id') id: string): Promise<void> {
+    return this.admin.revokeConnection(id);
+  }
+
+  @Get('calls')
+  listCalls(
+    @Query() query: Record<string, string | undefined>,
+  ): Promise<PaginatedResponse<McpCallLogDto>> {
+    return this.admin.listCalls(parsePagination(query));
+  }
+}

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
+import { AuthPrincipalService } from './auth-principal.service';
 import { AuthService } from './auth.service';
 import { AuthUserCache } from './auth-user-cache.service';
 import { JwtStrategy } from './jwt.strategy';
@@ -24,7 +25,13 @@ import { SessionRevocationService } from './session-revocation.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthUserCache, JwtStrategy, SessionRevocationService],
-  exports: [AuthService, AuthUserCache, SessionRevocationService],
+  providers: [
+    AuthService,
+    AuthPrincipalService,
+    AuthUserCache,
+    JwtStrategy,
+    SessionRevocationService,
+  ],
+  exports: [AuthService, AuthPrincipalService, AuthUserCache, SessionRevocationService],
 })
 export class AuthModule {}

@@ -73,6 +73,10 @@
       "types": "./dist/dto/task.dto.d.ts",
       "default": "./dist/dto/task.dto.js"
     },
+    "./dto/mcp.dto": {
+      "types": "./dist/dto/mcp.dto.d.ts",
+      "default": "./dist/dto/mcp.dto.js"
+    },
     "./tasks": {
       "types": "./dist/tasks.d.ts",
       "default": "./dist/tasks.js"

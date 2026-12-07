@@ -18,6 +18,7 @@ import { PaginationParams } from '../common/pagination/parse-pagination.util';
 import { notDeleted } from '../common/prisma/soft-delete.util';
 import { AuthUserCache } from '../auth/auth-user-cache.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
+import { revokeUserGrants } from '../mcp/oauth/revoke-user-grants.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAvailabilityEventsService } from '../project/project-availability-events.service';
 
@@ -243,10 +244,18 @@ export class UserService {
     }
 
     try {
-      const user = await this.prisma.user.update({
-        where: { id },
-        data,
-        select: userSelect,
+      const user = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id },
+          data,
+          select: userSelect,
+        });
+        // Only an active admin may read through Claude. In the same
+        // transaction, so the account never changes without its connections.
+        if (existing.role === 'ADMIN' && !(updated.isActive && updated.role === 'ADMIN')) {
+          await revokeUserGrants(tx, id);
+        }
+        return updated;
       });
       // Role or isActive may have changed — the guard must not trust its copy.
       this.authUserCache.invalidate(id);
@@ -270,9 +279,12 @@ export class UserService {
       throw new BadRequestException('You cannot delete your own account');
     }
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      await revokeUserGrants(tx, id);
     });
     this.authUserCache.invalidate(id);
     // A deleted account is logged out now, not on its next request.

@@ -104,6 +104,8 @@ Responsibilities:
 
 Validation is done with **Zod** schemas (shared between API and frontends via `packages/shared` where practical).
 
+**MCP server (`apps/api/src/mcp`).** A remote, read-only [MCP](https://modelcontextprotocol.io) server that lets an admin connect Claude to FabXpert: `POST /mcp` (Streamable HTTP, stateless) with four tools — `lista_proiecte`, `ansamble_proiect`, `pontaj`, `activitati`. No tool writes. It does not use the cookie session: `McpAuthGuard` accepts only an OAuth bearer token and re-checks on every request that the account is an active `ADMIN`. Each tool builds its result field by field, so a column reaches Claude only if it is named in `mcp-data.service.ts`; every call, refused ones included, is written to `mcp_call_logs` before any data is returned. Tool names, arguments and result keys are Romanian on purpose (the customer's contract). The whole feature is off — its public endpoints answer `404` — until `MCP_PUBLIC_BASE_URL` is set. Details: [feature-docs/mcp-server.md](../feature-docs/mcp-server.md).
+
 ---
 
 # apps/web
@@ -218,6 +220,8 @@ Authentication is required for every application.
 **Remember-me:** login accepts `rememberMe`. When true, JWT expiry is role-specific (`JWT_REMEMBER_EXPIRY_ADMIN`, default 30d; `JWT_REMEMBER_EXPIRY_EMPLOYEE`, default 365d) and the cookie gets a matching `maxAge`. When false, a shorter session expiry (`JWT_SESSION_EXPIRY`, default 1d) is used with a session cookie (no `maxAge`). Mobile defaults remember-me on in the login UI.
 
 **Per-request validation (deliberate deviation from pure stateless JWT):** after JWT signature/expiry checks, `JwtStrategy.validate` reloads the user from the database and rejects the request if `isActive` is false. This makes account deactivation take effect immediately without waiting for token expiry. Login uses the same `isActive` check and a generic `Invalid credentials` message (with constant-time password compare) to avoid user enumeration.
+
+**OAuth for the MCP server:** Claude cannot use the cookie session, so the API is also a small OAuth 2.1 authorization server for that one purpose (`apps/api/src/mcp/oauth`). Authorization-code flow with mandatory PKCE (`S256`), a single pre-registered public client (no dynamic registration) and an exact-match redirect allowlist. The consent screen is a web page (`/oauth/authorize`) where a signed-in admin presses "Permite"; it calls the API with the normal session cookie. Codes and tokens are opaque random strings stored only as SHA-256 hashes: codes live 5 minutes and work once, access tokens 1 hour, refresh tokens 30 days and rotate on every use — a replayed code revokes the whole connection, and so does a refresh token presented again more than a minute after its first use (within that minute it is taken as the client retrying a lost answer and simply gets a new pair). Admins see and revoke connections under Administrare → Claude; a user who is deactivated, deleted or no longer an admin has their connections revoked in the same transaction (`UserService`), so access cannot return with the role. An OAuth token opens only `/mcp`; it is not accepted anywhere else in the API.
 
 ---
 

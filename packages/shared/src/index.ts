@@ -681,3 +681,25 @@ export { timesheetAssemblyInputSchema } from './dto/timesheet.dto';
 export { THEME_COLORS } from './themeColors';
 export { formatPersonName } from './personName';
 export type { PersonNameParts } from './personName';
+export {
+  MCP_CALL_OUTCOMES,
+  oauthAuthorizationDecisionSchema,
+  oauthAuthorizationRequestSchema,
+} from './dto/mcp.dto';
+export type {
+  McpCallLogDto,
+  McpCallOutcome,
+  McpConnectionDto,
+  McpSetupDto,
+  OauthAuthorizationDecision,
+  OauthAuthorizationRedirect,
+  OauthAuthorizationRequest,
+} from './dto/mcp.dto';
+export {
+  checkOauthAuthorization,
+  decideOauthAuthorization,
+  getMcpSetup,
+  listMcpConnections,
+  revokeMcpConnection,
+  listMcpCalls,
+} from './api/mcp';
