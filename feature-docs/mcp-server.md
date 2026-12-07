@@ -27,6 +27,11 @@ these are the deliberate differences:
   back if the role was restored.
 - **Setup help (9.4).** The Claude tab has an info button that opens the steps for
   adding the connector in Claude.
+- **Deleting call-log rows.** An admin can hide a row of "Jurnal apeluri"
+  (`DELETE /mcp-admin/calls/:id`). It is a soft delete: the row stays in
+  `mcp_call_logs` with `deletedAt` and `deletedById`, and only the list and its total
+  leave it out. The button sits in an "Acțiuni" column that is hidden until turned on
+  from the table's column menu. Migration `20261207180000_mcp_call_log_soft_delete`.
 - **Call log order (8.1).** `createdAt` then `id`, both descending, so pages never repeat
   or skip a row.
 - **Tests (10).** The spec has more cases than the 32 listed (a refresh token used as an

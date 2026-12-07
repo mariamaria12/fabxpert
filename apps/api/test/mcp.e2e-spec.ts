@@ -850,6 +850,63 @@ describe('MCP server (e2e)', () => {
         expect.objectContaining({ tool: 'activitati', outcome: 'OK' }),
       ]);
     });
+
+    it('deleting a call hides it from the log but keeps the row', async () => {
+      const { accessToken } = await connect();
+      const prisma = getTestPrisma();
+      await prisma.mcpCallLog.deleteMany();
+      await callTool(app, accessToken, 'activitati');
+      await callTool(app, accessToken, 'lista_proiecte');
+      const hidden = await prisma.mcpCallLog.findFirstOrThrow({ where: { tool: 'activitati' } });
+
+      const deleted = await request(app.getHttpServer())
+        .delete(`/mcp-admin/calls/${hidden.id}`)
+        .set(authHeader(adminCookie));
+      expect(deleted.status).toBe(204);
+
+      const list = await adminGet('/mcp-admin/calls?page=1&pageSize=10');
+      expect(list.body.meta.total).toBe(1);
+      expect((list.body.data as { tool: string }[]).map((row) => row.tool)).toEqual([
+        'lista_proiecte',
+      ]);
+
+      // Still in the database, with who hid it and when.
+      const row = await prisma.mcpCallLog.findUniqueOrThrow({ where: { id: hidden.id } });
+      expect(row.deletedAt).not.toBeNull();
+      expect(row.deletedById).toBe(FIXTURES.users.admin.id);
+      expect(row.tool).toBe('activitati');
+    });
+
+    it('deleting an unknown or already deleted call → 404', async () => {
+      const { accessToken } = await connect();
+      const prisma = getTestPrisma();
+      await prisma.mcpCallLog.deleteMany();
+      await callTool(app, accessToken, 'activitati');
+      const call = await prisma.mcpCallLog.findFirstOrThrow();
+      const remove = (id: string) =>
+        request(app.getHttpServer()).delete(`/mcp-admin/calls/${id}`).set(authHeader(adminCookie));
+
+      expect((await remove('no-such-call')).status).toBe(404);
+      expect((await remove(call.id)).status).toBe(204);
+      expect((await remove(call.id)).status).toBe(404);
+    });
+
+    it('deleting a call is for admins only → 403 for an employee', async () => {
+      const { accessToken } = await connect();
+      const prisma = getTestPrisma();
+      await prisma.mcpCallLog.deleteMany();
+      await callTool(app, accessToken, 'activitati');
+      const call = await prisma.mcpCallLog.findFirstOrThrow();
+
+      const response = await request(app.getHttpServer())
+        .delete(`/mcp-admin/calls/${call.id}`)
+        .set(authHeader(employeeCookie));
+
+      expect(response.status).toBe(403);
+      expect((await prisma.mcpCallLog.findUniqueOrThrow({ where: { id: call.id } })).deletedAt).toBe(
+        null,
+      );
+    });
   });
 
   describe('audit and revocation', () => {

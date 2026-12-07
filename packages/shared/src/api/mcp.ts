@@ -42,3 +42,7 @@ export function listMcpCalls(params: { page: number; pageSize: number }) {
   });
   return request<PaginatedResponse<McpCallLogDto>>(`/mcp-admin/calls?${searchParams.toString()}`);
 }
+
+export function deleteMcpCall(id: string) {
+  return request<void>(`/mcp-admin/calls/${id}`, { method: 'DELETE' });
+}

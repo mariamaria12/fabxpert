@@ -3,6 +3,7 @@ import type { McpCallLogDto, McpConnectionDto, McpSetupDto } from '@fabxpert/sha
 import type { PaginatedResponse } from '@fabxpert/shared/dto/pagination.dto';
 import { formatPersonName } from '@fabxpert/shared/personName';
 import type { PaginationParams } from '../common/pagination/parse-pagination.util';
+import { notDeleted } from '../common/prisma/soft-delete.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { requireMcpConfig } from './mcp.config';
 import { OauthService } from './oauth/oauth.service';
@@ -55,10 +56,23 @@ export class McpAdminService {
     await this.oauth.revokeGrant(grant.id);
   }
 
+  /** Takes a call off the admin screen. The row stays, with who hid it and when. */
+  async deleteCall(id: string, actorId: string): Promise<void> {
+    requireMcpConfig();
+    const hidden = await this.prisma.mcpCallLog.updateMany({
+      where: { id, ...notDeleted() },
+      data: { deletedAt: new Date(), deletedById: actorId },
+    });
+    if (hidden.count !== 1) {
+      throw new NotFoundException('Call not found');
+    }
+  }
+
   async listCalls({ page, pageSize }: PaginationParams): Promise<PaginatedResponse<McpCallLogDto>> {
     requireMcpConfig();
     const [rows, total] = await Promise.all([
       this.prisma.mcpCallLog.findMany({
+        where: notDeleted(),
         // The id breaks ties, so a page boundary never repeats or skips a row.
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
@@ -74,7 +88,7 @@ export class McpAdminService {
           user: { select: PERSON_NAME },
         },
       }),
-      this.prisma.mcpCallLog.count(),
+      this.prisma.mcpCallLog.count({ where: notDeleted() }),
     ]);
 
     return {

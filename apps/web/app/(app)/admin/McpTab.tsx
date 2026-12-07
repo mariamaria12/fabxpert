@@ -2,6 +2,7 @@
 
 import {
   ApiError,
+  deleteMcpCall,
   getMcpSetup,
   listMcpCalls,
   listMcpConnections,
@@ -35,11 +36,85 @@ function formatDateTime(value: string | null): string {
   return value ? new Date(value).toLocaleString('ro-RO') : '—';
 }
 
-function sectionTitle(title: string, detail: string) {
+/** A table's heading: its name, a count, and an info button explaining the table. */
+function sectionTitle(title: string, detail: string, info: string[]) {
   return (
-    <span className="flex items-baseline gap-2">
+    <span className="flex items-center gap-2">
       <h2 className="text-sm font-medium text-text-primary">{title}</h2>
       <span className="truncate text-xs text-text-muted">{detail}</span>
+      <InfoDialogButton title={title}>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-text-secondary">
+          {info.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </InfoDialogButton>
+    </span>
+  );
+}
+
+const CONNECTIONS_INFO = [
+  'Conturile care pot citi din FabXpert prin Claude.',
+  'O conexiune apare aici după ce un administrator a apăsat „Permite” la conectare.',
+  'Cu „Revocă” oprești accesul acelui cont pe loc. Ca să revină, se conectează din nou din Claude.',
+  'Conexiunea se oprește singură dacă utilizatorul este dezactivat, șters sau nu mai este administrator.',
+  'O conexiune nefolosită 30 de zile expiră.',
+];
+
+const CALLS_INFO = [
+  'Ce a cerut Claude și cine: fiecare cerere apare aici, inclusiv cele refuzate.',
+  '„Parametri” arată ce a trimis Claude, iar „Rânduri” câte rânduri a primit înapoi.',
+  'Poți șterge un rând: afișează coloana „Acțiuni” din butonul de coloane din dreapta. Rândul șters dispare din listă, dar rămâne păstrat în baza de date.',
+];
+
+/** Copies through a temporary selected field; false when the browser refuses. */
+function copyWithSelection(value: string): boolean {
+  const field = document.createElement('textarea');
+  field.value = value;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+  }
+}
+
+/** A value to paste into Claude, with a button that copies it. */
+function CopyableValue({ label, value }: { label: string; value: string }) {
+  const { showToast } = useToast();
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast('Copiat', 'success');
+    } catch {
+      // Some browsers refuse the clipboard API; the older way still works there.
+      if (copyWithSelection(value)) {
+        showToast('Copiat', 'success');
+      } else {
+        showToast('Nu s-a putut copia. Selectează textul și copiază-l manual.', 'error');
+      }
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <code className="select-all break-all font-mono text-xs text-text-primary">{value}</code>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label={`Copiază ${label}`}
+        title={`Copiază ${label}`}
+        className="shrink-0 rounded p-1 text-text-muted transition-colors hover:bg-surface hover:text-text-primary"
+      >
+        <i className="ti ti-copy text-sm" aria-hidden="true" />
+      </button>
     </span>
   );
 }
@@ -57,6 +132,8 @@ export function McpTab({ active }: McpTabProps) {
   const [error, setError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmingCallId, setConfirmingCallId] = useState<string | null>(null);
+  const [deletingCallId, setDeletingCallId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,6 +189,28 @@ export function McpTab({ active }: McpTabProps) {
       }
     },
     [load, showToast],
+  );
+
+  const deleteCall = useCallback(
+    async (call: McpCallLogDto) => {
+      setDeletingCallId(call.id);
+      try {
+        await deleteMcpCall(call.id);
+        showToast('Apel șters din jurnal', 'success');
+        setConfirmingCallId(null);
+        // The last row of a later page leaves that page empty: step back one.
+        if (calls.length === 1 && callsPage > 1) {
+          setCallsPage(callsPage - 1);
+        } else {
+          await load();
+        }
+      } catch (caught) {
+        showToast(apiErrorToastMessage(caught), 'error');
+      } finally {
+        setDeletingCallId(null);
+      }
+    },
+    [calls.length, callsPage, load, showToast],
   );
 
   const connectionColumns = useMemo((): DataTableColumn<McpConnectionDto>[] => {
@@ -225,8 +324,51 @@ export function McpTab({ active }: McpTabProps) {
         className: 'text-text-secondary',
         render: (call) => `${call.durationMs} ms`,
       },
+      {
+        // Hidden until someone turns it on from the column menu, so a row is
+        // not deleted by a stray click.
+        key: 'actions',
+        header: 'Acțiuni',
+        width: '150px',
+        className: 'overflow-visible',
+        defaultVisible: false,
+        render: (call) =>
+          confirmingCallId === call.id ? (
+            <div className="flex items-center justify-end gap-2 text-xs">
+              <span className="text-text-secondary">Ștergi?</span>
+              <button
+                type="button"
+                disabled={deletingCallId === call.id}
+                onClick={() => void deleteCall(call)}
+                className="rounded-md border border-border px-2 py-1 text-danger transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Da
+              </button>
+              <button
+                type="button"
+                disabled={deletingCallId === call.id}
+                onClick={() => setConfirmingCallId(null)}
+                className="rounded-md border border-border px-2 py-1 text-text-secondary transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Nu
+              </button>
+            </div>
+          ) : (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                aria-label="Șterge din jurnal"
+                title="Șterge din jurnal"
+                onClick={() => setConfirmingCallId(call.id)}
+                className="rounded p-1 text-text-muted transition-colors hover:bg-surface-raised hover:text-danger"
+              >
+                <i className="ti ti-trash text-sm" aria-hidden="true" />
+              </button>
+            </div>
+          ),
+      },
     ];
-  }, []);
+  }, [confirmingCallId, deletingCallId, deleteCall]);
 
   if (!active) {
     return null;
@@ -274,8 +416,8 @@ export function McpTab({ active }: McpTabProps) {
                 </li>
                 <li>La „Sign-in method” alege „OAuth”.</li>
                 <li>
-                  La „OAuth client” nu lăsa „Claude’s OAuth client (CIMD)”: alege varianta cu
-                  client propriu și scrie Client ID-ul{' '}
+                  La „OAuth client” nu lăsa „Claude’s OAuth client (CIMD)”: alege varianta cu client
+                  propriu și scrie Client ID-ul{' '}
                   <code className="select-all break-all font-mono text-xs text-text-primary">
                     {setup.clientId}
                   </code>
@@ -291,24 +433,18 @@ export function McpTab({ active }: McpTabProps) {
                 items={[
                   'Doar administratorii se pot conecta.',
                   'Claude poate doar citi; nu modifică și nu șterge nimic.',
-                  'Fiecare cerere a lui Claude apare mai jos, în „Jurnal apeluri”.',
-                  'Poți opri oricând o conexiune cu „Revocă”.',
                 ]}
               />
             </InfoDialogButton>
           </div>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-            <dt className="text-text-muted">URL:</dt>
+            <dt className="self-center text-text-muted">URL:</dt>
             <dd>
-              <code className="select-all break-all font-mono text-xs text-text-primary">
-                {setup.connectorUrl}
-              </code>
+              <CopyableValue label="URL-ul" value={setup.connectorUrl} />
             </dd>
-            <dt className="text-text-muted">Client ID:</dt>
+            <dt className="self-center text-text-muted">Client ID:</dt>
             <dd>
-              <code className="select-all break-all font-mono text-xs text-text-primary">
-                {setup.clientId}
-              </code>
+              <CopyableValue label="Client ID-ul" value={setup.clientId} />
             </dd>
           </dl>
         </div>
@@ -318,7 +454,8 @@ export function McpTab({ active }: McpTabProps) {
         <DataTable
           title={sectionTitle(
             'Conexiuni',
-            loading ? 'se încarcă…' : `${connections.length} · conturi care pot citi prin Claude`,
+            loading ? 'se încarcă…' : String(connections.length),
+            CONNECTIONS_INFO,
           )}
           storageKey="admin-mcp-connections"
           columns={connectionColumns}
@@ -334,7 +471,8 @@ export function McpTab({ active }: McpTabProps) {
         <DataTable
           title={sectionTitle(
             'Jurnal apeluri',
-            loading ? 'se încarcă…' : `${callsTotal} · ce a cerut Claude și cine`,
+            loading ? 'se încarcă…' : String(callsTotal),
+            CALLS_INFO,
           )}
           storageKey="admin-mcp-calls"
           columns={callColumns}

@@ -247,6 +247,7 @@ model User {
   oauthAuthorizationCodes OauthAuthorizationCode[]
   oauthGrants             OauthGrant[]
   mcpCallLogs             McpCallLog[]
+  deletedMcpCallLogs      McpCallLog[]             @relation("McpCallLogDeletedBy")
 
   @@map("users")
 }
@@ -1092,9 +1093,15 @@ model McpCallLog {
   rowCount   Int?
   durationMs Int
   createdAt  DateTime       @default(now())
+  /// Hidden from the admin screen, never removed: the row stays as evidence.
+  deletedAt  DateTime?
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
+
+  /// The admin who hid the row.
+  deletedById String?
+  deletedBy   User?   @relation("McpCallLogDeletedBy", fields: [deletedById], references: [id])
 
   grantId String?
   grant   OauthGrant? @relation(fields: [grantId], references: [id], onDelete: SetNull)

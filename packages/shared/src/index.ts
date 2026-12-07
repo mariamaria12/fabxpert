@@ -702,4 +702,5 @@ export {
   listMcpConnections,
   revokeMcpConnection,
   listMcpCalls,
+  deleteMcpCall,
 } from './api/mcp';

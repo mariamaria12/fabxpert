@@ -1,7 +1,18 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import type { McpCallLogDto, McpConnectionDto, McpSetupDto } from '@fabxpert/shared/dto/mcp.dto';
 import type { PaginatedResponse } from '@fabxpert/shared/dto/pagination.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { parsePagination } from '../common/pagination/parse-pagination.util';
 import { McpAdminService } from './mcp-admin.service';
 
@@ -32,5 +43,11 @@ export class McpAdminController {
     @Query() query: Record<string, string | undefined>,
   ): Promise<PaginatedResponse<McpCallLogDto>> {
     return this.admin.listCalls(parsePagination(query));
+  }
+
+  @Delete('calls/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteCall(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.admin.deleteCall(id, user.id);
   }
 }
