@@ -32,6 +32,17 @@ these are the deliberate differences:
   `mcp_call_logs` with `deletedAt` and `deletedById`, and only the list and its total
   leave it out. The button sits in an "Acțiuni" column that is hidden until turned on
   from the table's column menu. Migration `20261207180000_mcp_call_log_soft_delete`.
+- **Call log read as sessions (8.1, 9.3).** "Jurnal apeluri" keeps its columns but shows
+  one line per session: the calls one person made in a row. Someone else's call starts
+  a new session, and so does a pause of more than 30 minutes
+  (`CALL_SESSION_MAX_PAUSE_MINUTES`). `GET /mcp-admin/call-sessions` returns, newest
+  first, each session's latest call with `startedAt`, `endedAt` and `callCount`; the
+  sessions are worked out in SQL over the calls that are not deleted. The arrow on a
+  line loads the session's other calls
+  (`GET /mcp-admin/calls?userId=&from=&to=`, instants, both included) and lists them
+  as ordinary rows under the same columns, 100 at a time. Deleting the only call
+  between two sessions of the same person joins them. The "Acțiuni" column is again
+  in the table's own column menu.
 - **Call log order (8.1).** `createdAt` then `id`, both descending, so pages never repeat
   or skip a row.
 - **Tests (10).** The spec has more cases than the 32 listed (a refresh token used as an

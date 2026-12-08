@@ -53,3 +53,17 @@ export type McpCallLogDto = {
   rowCount: number | null;
   durationMs: number;
 };
+
+/**
+ * Calls one person made in a row: someone else's call, or a long pause, starts
+ * the next session. The call log shows the latest call and opens the rest on demand.
+ */
+export type McpCallSessionDto = {
+  userId: string;
+  /** When the session's first and last call were made. */
+  startedAt: string;
+  endedAt: string;
+  /** How many calls the session holds, the latest included. */
+  callCount: number;
+  lastCall: McpCallLogDto;
+};

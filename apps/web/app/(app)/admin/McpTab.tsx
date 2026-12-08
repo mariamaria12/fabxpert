@@ -4,22 +4,26 @@ import {
   ApiError,
   deleteMcpCall,
   getMcpSetup,
+  listMcpCallSessions,
   listMcpCalls,
   listMcpConnections,
   revokeMcpConnection,
+  type McpCallSessionDto,
   type McpCallLogDto,
   type McpCallOutcome,
   type McpConnectionDto,
   type McpSetupDto,
 } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { InfoDialogButton, InfoSection } from '@/components/InfoDialogButton';
 import { Pagination } from '@/components/Pagination';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 
-const CALLS_PAGE_SIZE = 50;
+const CALL_SESSIONS_PAGE_SIZE = 30;
+/** How many of a session's calls one opening (or one "show more") brings. */
+const SESSION_CALLS_PAGE_SIZE = 100;
 
 const OUTCOME_LABELS: Record<McpCallOutcome, string> = {
   OK: 'Reușit',
@@ -28,12 +32,33 @@ const OUTCOME_LABELS: Record<McpCallOutcome, string> = {
   ERROR: 'Eroare',
 };
 
+/** The calls of an opened session, as far as they have been loaded. */
+type OpenCallSession = {
+  calls: McpCallLogDto[];
+  total: number;
+  loading: boolean;
+  error: string | null;
+};
+
+/**
+ * A line of the call log: a call, or a note closing an opened session (still
+ * loading, failed to load, or more calls to bring).
+ */
+type CallLogRow =
+  | { kind: 'call'; key: string; session: McpCallSessionDto; call: McpCallLogDto; latest: boolean }
+  | { kind: 'note'; key: string; session: McpCallSessionDto; open: OpenCallSession };
+
 interface McpTabProps {
   active: boolean;
 }
 
 function formatDateTime(value: string | null): string {
   return value ? new Date(value).toLocaleString('ro-RO') : '—';
+}
+
+/** A session keeps this key while calls are added to it, so it stays open on a reload. */
+function callSessionKey(session: McpCallSessionDto): string {
+  return `${session.userId}|${session.startedAt}`;
 }
 
 /** A table's heading: its name, a count, and an info button explaining the table. */
@@ -63,8 +88,10 @@ const CONNECTIONS_INFO = [
 
 const CALLS_INFO = [
   'Ce a cerut Claude și cine: fiecare cerere apare aici, inclusiv cele refuzate.',
+  'Fiecare rând este o sesiune: apelurile făcute la rând de aceeași persoană. Vezi ultimul apel al sesiunii; apasă săgeata din stânga lui ca să apară dedesubt și celelalte.',
+  'O sesiune nouă începe când face un apel alt utilizator sau după o pauză mai lungă de 30 de minute.',
   '„Parametri” arată ce a trimis Claude, iar „Rânduri” câte rânduri a primit înapoi.',
-  'Poți șterge un rând: afișează coloana „Acțiuni” din butonul de coloane din dreapta. Rândul șters dispare din listă, dar rămâne păstrat în baza de date.',
+  'Poți șterge un apel: afișează coloana „Acțiuni” din butonul de coloane din dreapta. Apelul șters dispare din listă, dar rămâne păstrat în baza de date.',
 ];
 
 /** Copies through a temporary selected field; false when the browser refuses. */
@@ -125,15 +152,92 @@ export function McpTab({ active }: McpTabProps) {
   const [setup, setSetup] = useState<McpSetupDto | null>(null);
   const [switchedOff, setSwitchedOff] = useState(false);
   const [connections, setConnections] = useState<McpConnectionDto[]>([]);
-  const [calls, setCalls] = useState<McpCallLogDto[]>([]);
-  const [callsTotal, setCallsTotal] = useState(0);
-  const [callsPage, setCallsPage] = useState(1);
+  const [callSessions, setCallSessions] = useState<McpCallSessionDto[]>([]);
+  const [callSessionsTotal, setCallSessionsTotal] = useState(0);
+  const [callSessionsPage, setCallSessionsPage] = useState(1);
+  const [openSessions, setOpenSessions] = useState<Record<string, OpenCallSession>>({});
+  const [confirmingCallId, setConfirmingCallId] = useState<string | null>(null);
+  const [deletingCallId, setDeletingCallId] = useState<string | null>(null);
+  // The open sessions as the last render saw them, for code that runs after an await.
+  const openSessionsRef = useRef(openSessions);
+  // Per session, the number of its newest request: an older, slower answer is dropped.
+  const sessionRequests = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    openSessionsRef.current = openSessions;
+  }, [openSessions]);
+
+  /** Loads a page of a session's calls; page 1 replaces what is shown, later pages add to it. */
+  const loadSessionCalls = useCallback(async (session: McpCallSessionDto, page = 1) => {
+    const key = callSessionKey(session);
+    const request = (sessionRequests.current.get(key) ?? 0) + 1;
+    sessionRequests.current.set(key, request);
+    setOpenSessions((current) => ({
+      ...current,
+      [key]: {
+        calls: current[key]?.calls ?? [],
+        total: current[key]?.total ?? session.callCount,
+        loading: true,
+        error: null,
+      },
+    }));
+
+    let update: Partial<OpenCallSession> & { added?: McpCallLogDto[] };
+    try {
+      const response = await listMcpCalls({
+        page,
+        pageSize: SESSION_CALLS_PAGE_SIZE,
+        userId: session.userId,
+        from: session.startedAt,
+        to: session.endedAt,
+      });
+      update =
+        page === 1
+          ? { calls: response.data, total: response.meta.total }
+          : { added: response.data, total: response.meta.total };
+    } catch (caught) {
+      update = { error: apiErrorToastMessage(caught) };
+    }
+    if (sessionRequests.current.get(key) !== request) {
+      return;
+    }
+    setOpenSessions((current) => {
+      const open = current[key];
+      if (!open) {
+        return current;
+      }
+      const { added, ...rest } = update;
+      return {
+        ...current,
+        [key]: {
+          ...open,
+          ...rest,
+          calls: added ? [...open.calls, ...added] : (rest.calls ?? open.calls),
+          loading: false,
+        },
+      };
+    });
+  }, []);
+
+  const toggleSession = useCallback(
+    (session: McpCallSessionDto) => {
+      const key = callSessionKey(session);
+      if (openSessionsRef.current[key]) {
+        // Whatever is still on its way for this session no longer has a place.
+        sessionRequests.current.set(key, (sessionRequests.current.get(key) ?? 0) + 1);
+        setOpenSessions((current) =>
+          Object.fromEntries(Object.entries(current).filter(([openKey]) => openKey !== key)),
+        );
+      } else {
+        void loadSessionCalls(session);
+      }
+    },
+    [loadSessionCalls],
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [confirmingCallId, setConfirmingCallId] = useState<string | null>(null);
-  const [deletingCallId, setDeletingCallId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -154,19 +258,32 @@ export function McpTab({ active }: McpTabProps) {
     }
 
     try {
-      const [nextConnections, nextCalls] = await Promise.all([
+      const [nextConnections, nextSessions] = await Promise.all([
         listMcpConnections(),
-        listMcpCalls({ page: callsPage, pageSize: CALLS_PAGE_SIZE }),
+        listMcpCallSessions({ page: callSessionsPage, pageSize: CALL_SESSIONS_PAGE_SIZE }),
       ]);
       setConnections(nextConnections);
-      setCalls(nextCalls.data);
-      setCallsTotal(nextCalls.meta.total);
+      setCallSessions(nextSessions.data);
+      setCallSessionsTotal(nextSessions.meta.total);
+      // Deleting the last call of a later page leaves that page empty: step back one.
+      if (nextSessions.data.length === 0 && callSessionsPage > 1) {
+        setCallSessionsPage(callSessionsPage - 1);
+      }
+      // Sessions that are open stay open and are read again; the rest are forgotten.
+      const stillOpen = nextSessions.data.filter(
+        (session) => callSessionKey(session) in openSessionsRef.current,
+      );
+      const stillOpenKeys = new Set(stillOpen.map(callSessionKey));
+      setOpenSessions((current) =>
+        Object.fromEntries(Object.entries(current).filter(([key]) => stillOpenKeys.has(key))),
+      );
+      stillOpen.forEach((session) => void loadSessionCalls(session));
     } catch (caught) {
       setError(apiErrorToastMessage(caught));
     } finally {
       setLoading(false);
     }
-  }, [callsPage]);
+  }, [callSessionsPage, loadSessionCalls]);
 
   useEffect(() => {
     if (active) {
@@ -198,19 +315,14 @@ export function McpTab({ active }: McpTabProps) {
         await deleteMcpCall(call.id);
         showToast('Apel șters din jurnal', 'success');
         setConfirmingCallId(null);
-        // The last row of a later page leaves that page empty: step back one.
-        if (calls.length === 1 && callsPage > 1) {
-          setCallsPage(callsPage - 1);
-        } else {
-          await load();
-        }
+        await load();
       } catch (caught) {
         showToast(apiErrorToastMessage(caught), 'error');
       } finally {
         setDeletingCallId(null);
       }
     },
-    [calls.length, callsPage, load, showToast],
+    [load, showToast],
   );
 
   const connectionColumns = useMemo((): DataTableColumn<McpConnectionDto>[] => {
@@ -279,50 +391,173 @@ export function McpTab({ active }: McpTabProps) {
     ];
   }, [confirmingId, revokingId, revoke]);
 
-  const callColumns = useMemo((): DataTableColumn<McpCallLogDto>[] => {
+  // One table for everything: a session's latest call, then, when the session
+  // is open, its earlier calls as ordinary rows under the same columns.
+  const callRows = useMemo((): CallLogRow[] => {
+    return callSessions.flatMap((session) => {
+      const key = callSessionKey(session);
+      const open = openSessions[key];
+      const rows: CallLogRow[] = [
+        { kind: 'call', key: session.lastCall.id, session, call: session.lastCall, latest: true },
+      ];
+      if (!open) {
+        return rows;
+      }
+      for (const call of open.calls) {
+        if (call.id !== session.lastCall.id) {
+          rows.push({ kind: 'call', key: call.id, session, call, latest: false });
+        }
+      }
+      if (open.error || open.loading || open.calls.length < open.total) {
+        rows.push({ kind: 'note', key: `${key}|note`, session, open });
+      }
+      return rows;
+    });
+  }, [callSessions, openSessions]);
+
+  const callColumns = useMemo((): DataTableColumn<CallLogRow>[] => {
+    /** A cell of a call; the closing note of an opened session leaves it empty. */
+    const ofCall = (render: (call: McpCallLogDto, row: CallLogRow) => React.ReactNode) => {
+      return (row: CallLogRow) => (row.kind === 'call' ? render(row.call, row) : null);
+    };
+    const noteButton =
+      'rounded-md border border-border px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary';
+
     return [
       {
         key: 'createdAt',
         header: 'Când',
-        width: '180px',
-        className: 'text-text-secondary',
-        render: (call) => formatDateTime(call.createdAt),
+        width: '240px',
+        // Holds the arrow that opens a session, so it cannot be hidden.
+        hideable: false,
+        render: (row) => {
+          if (row.kind === 'note') {
+            const { open, session } = row;
+            const left = open.total - open.calls.length;
+            return (
+              <span className="block pl-8 text-xs text-text-muted">
+                {open.error ? (
+                  <button
+                    type="button"
+                    title={open.error}
+                    onClick={() => void loadSessionCalls(session)}
+                    className={noteButton}
+                  >
+                    Nu s-au încărcat · Reîncearcă
+                  </button>
+                ) : open.loading ? (
+                  'Se încarcă…'
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void loadSessionCalls(
+                        session,
+                        Math.floor(open.calls.length / SESSION_CALLS_PAGE_SIZE) + 1,
+                      )
+                    }
+                    className={noteButton}
+                  >
+                    Încă {Math.min(left, SESSION_CALLS_PAGE_SIZE)} din {left}
+                  </button>
+                )}
+              </span>
+            );
+          }
+
+          const { session, call, latest } = row;
+          const open = openSessions[callSessionKey(session)];
+          const isOpen = open !== undefined;
+          // Once a session has been read, its own count wins: the list's count
+          // may be older, and a session left with one call gets no arrow.
+          const loaded = open && !open.loading && !open.error;
+          const others = (loaded ? open.total : session.callCount) - 1;
+          return (
+            <span className="flex items-center gap-2">
+              {latest && others > 0 ? (
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-label={
+                    isOpen
+                      ? 'Ascunde celelalte apeluri din sesiune'
+                      : `Arată celelalte apeluri din sesiune (${others})`
+                  }
+                  title={
+                    isOpen
+                      ? 'Ascunde celelalte apeluri din sesiune'
+                      : `Arată celelalte apeluri din sesiune (${others})`
+                  }
+                  onClick={() => toggleSession(session)}
+                  className="flex size-6 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary"
+                >
+                  <i
+                    className={`ti ${isOpen ? 'ti-chevron-up' : 'ti-chevron-down'} text-base`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                <span className="size-6 shrink-0" aria-hidden="true" />
+              )}
+              <span
+                className={`whitespace-nowrap ${latest ? 'text-text-secondary' : 'text-text-muted'}`}
+              >
+                {formatDateTime(call.createdAt)}
+              </span>
+            </span>
+          );
+        },
       },
-      { key: 'personName', header: 'Utilizator', width: '200px' },
-      { key: 'tool', header: 'Tool', width: '160px', className: 'font-mono text-xs' },
+      {
+        key: 'personName',
+        header: 'Utilizator',
+        width: '200px',
+        render: ofCall((call, row) => (
+          <span className={row.kind === 'call' && row.latest ? '' : 'text-text-muted'}>
+            {call.personName}
+          </span>
+        )),
+      },
+      {
+        key: 'tool',
+        header: 'Tool',
+        width: '160px',
+        className: 'font-mono text-xs',
+        render: ofCall((call) => call.tool),
+      },
       {
         key: 'arguments',
         header: 'Parametri',
         width: '280px',
-        render: (call) => (
+        render: ofCall((call) => (
           <span className="block truncate font-mono text-xs text-text-muted" title={call.arguments}>
             {call.arguments}
           </span>
-        ),
+        )),
       },
       {
         key: 'outcome',
         header: 'Rezultat',
         width: '150px',
-        render: (call) => (
+        render: ofCall((call) => (
           <span className={call.outcome === 'OK' ? 'text-text-secondary' : 'text-danger'}>
             {OUTCOME_LABELS[call.outcome]}
           </span>
-        ),
+        )),
       },
       {
         key: 'rowCount',
         header: 'Rânduri',
         width: '100px',
         className: 'text-text-secondary',
-        render: (call) => call.rowCount ?? '—',
+        render: ofCall((call) => call.rowCount ?? '—'),
       },
       {
         key: 'durationMs',
         header: 'Durată',
         width: '100px',
         className: 'text-text-secondary',
-        render: (call) => `${call.durationMs} ms`,
+        render: ofCall((call) => `${call.durationMs} ms`),
       },
       {
         // Hidden until someone turns it on from the column menu, so a row is
@@ -332,7 +567,7 @@ export function McpTab({ active }: McpTabProps) {
         width: '150px',
         className: 'overflow-visible',
         defaultVisible: false,
-        render: (call) =>
+        render: ofCall((call) =>
           confirmingCallId === call.id ? (
             <div className="flex items-center justify-end gap-2 text-xs">
               <span className="text-text-secondary">Ștergi?</span>
@@ -366,9 +601,10 @@ export function McpTab({ active }: McpTabProps) {
               </button>
             </div>
           ),
+        ),
       },
     ];
-  }, [confirmingCallId, deletingCallId, deleteCall]);
+  }, [confirmingCallId, deleteCall, deletingCallId, loadSessionCalls, openSessions, toggleSession]);
 
   if (!active) {
     return null;
@@ -471,24 +707,28 @@ export function McpTab({ active }: McpTabProps) {
         <DataTable
           title={sectionTitle(
             'Jurnal apeluri',
-            loading ? 'se încarcă…' : String(callsTotal),
+            loading
+              ? 'se încarcă…'
+              : callSessionsTotal === 1
+                ? '1 sesiune'
+                : `${callSessionsTotal} sesiuni`,
             CALLS_INFO,
           )}
-          storageKey="admin-mcp-calls"
+          storageKey="admin-mcp-call-log"
           columns={callColumns}
-          data={calls}
-          rowKey={(call) => call.id}
-          loading={loading && calls.length === 0}
+          data={callRows}
+          rowKey={(row) => row.key}
+          loading={loading && callSessions.length === 0}
           loadingRowCount={3}
           emptyMessage="Niciun apel încă."
         />
-        {callsTotal > CALLS_PAGE_SIZE && (
+        {callSessionsTotal > CALL_SESSIONS_PAGE_SIZE && (
           <div className="border-x border-b border-border-subtle px-2">
             <Pagination
-              page={callsPage}
-              pageSize={CALLS_PAGE_SIZE}
-              total={callsTotal}
-              onPageChange={setCallsPage}
+              page={callSessionsPage}
+              pageSize={CALL_SESSIONS_PAGE_SIZE}
+              total={callSessionsTotal}
+              onPageChange={setCallSessionsPage}
             />
           </div>
         )}

@@ -903,9 +903,124 @@ describe('MCP server (e2e)', () => {
         .set(authHeader(employeeCookie));
 
       expect(response.status).toBe(403);
-      expect((await prisma.mcpCallLog.findUniqueOrThrow({ where: { id: call.id } })).deletedAt).toBe(
-        null,
-      );
+      expect(
+        (await prisma.mcpCallLog.findUniqueOrThrow({ where: { id: call.id } })).deletedAt,
+      ).toBe(null);
+    });
+
+    describe('read as sessions', () => {
+      const admin = FIXTURES.users.admin.id;
+      const employee = FIXTURES.users.employee1.id;
+      const at = (time: string) => new Date(`2026-11-03T${time}.000Z`);
+
+      /**
+       * Four sessions: the admin three times in a row, someone else once, the
+       * admin again, and the admin once more after a pause of almost an hour.
+       */
+      async function seedCalls(): Promise<void> {
+        const prisma = getTestPrisma();
+        await prisma.mcpCallLog.deleteMany();
+        const call = (id: string, userId: string, time: string, tool = 'activitati') => ({
+          id,
+          userId,
+          tool,
+          arguments: {},
+          outcome: 'OK' as const,
+          rowCount: 1,
+          durationMs: 5,
+          createdAt: at(time),
+        });
+        await prisma.mcpCallLog.createMany({
+          data: [
+            call('a1', admin, '10:00:00'),
+            call('a2', admin, '10:00:05'),
+            call('a3', admin, '10:00:10', 'pontaj'),
+            call('b1', employee, '10:01:00'),
+            call('c1', admin, '10:02:00'),
+            call('d1', admin, '11:00:00'),
+            call('d2', admin, '11:00:30', 'lista_proiecte'),
+          ],
+        });
+      }
+
+      const sessionsOf = (body: { data: { callCount: number; lastCall: { id: string } }[] }) =>
+        body.data.map((session) => [session.lastCall.id, session.callCount]);
+
+      it('lists the latest call of each session, newest first', async () => {
+        await seedCalls();
+
+        const response = await adminGet('/mcp-admin/call-sessions?page=1&pageSize=10');
+
+        expect(response.status).toBe(200);
+        expect(response.body.meta).toEqual({ page: 1, pageSize: 10, total: 4, totalPages: 1 });
+        expect(sessionsOf(response.body)).toEqual([
+          ['d2', 2],
+          ['c1', 1],
+          ['b1', 1],
+          ['a3', 3],
+        ]);
+        expect(response.body.data[3]).toEqual({
+          userId: admin,
+          startedAt: at('10:00:00').toISOString(),
+          endedAt: at('10:00:10').toISOString(),
+          callCount: 3,
+          lastCall: expect.objectContaining({ id: 'a3', personName: 'Admin E2E', tool: 'pontaj' }),
+        });
+      });
+
+      it('pages the sessions', async () => {
+        await seedCalls();
+
+        const second = await adminGet('/mcp-admin/call-sessions?page=2&pageSize=3');
+
+        expect(second.body.meta).toEqual({ page: 2, pageSize: 3, total: 4, totalPages: 2 });
+        expect(sessionsOf(second.body)).toEqual([['a3', 3]]);
+      });
+
+      it('opening a session returns only its calls', async () => {
+        await seedCalls();
+        const sessions = await adminGet('/mcp-admin/call-sessions?page=1&pageSize=10');
+        const first = sessions.body.data[3] as {
+          userId: string;
+          startedAt: string;
+          endedAt: string;
+        };
+
+        const calls = await adminGet(
+          `/mcp-admin/calls?userId=${first.userId}&from=${first.startedAt}&to=${first.endedAt}&pageSize=50`,
+        );
+
+        expect(calls.body.meta.total).toBe(3);
+        expect((calls.body.data as { id: string }[]).map((row) => row.id)).toEqual([
+          'a3',
+          'a2',
+          'a1',
+        ]);
+      });
+
+      it('deleting the call between two sessions of one person joins them', async () => {
+        await seedCalls();
+
+        await request(app.getHttpServer())
+          .delete('/mcp-admin/calls/b1')
+          .set(authHeader(adminCookie));
+        const response = await adminGet('/mcp-admin/call-sessions?page=1&pageSize=10');
+
+        expect(sessionsOf(response.body)).toEqual([
+          ['d2', 2],
+          ['c1', 4],
+        ]);
+      });
+
+      it('a moment that is not a date → 400', async () => {
+        const response = await adminGet('/mcp-admin/calls?from=yesterday');
+        expect(response.status).toBe(400);
+      });
+
+      it('is for admins only → 403 for an employee', async () => {
+        const response = await adminGet('/mcp-admin/call-sessions', employeeCookie);
+        expect(response.status).toBe(403);
+      });
     });
   });
 

@@ -1,14 +1,10 @@
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
-import type { McpCallLogDto, McpConnectionDto, McpSetupDto } from '@fabxpert/shared/dto/mcp.dto';
+import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import type {
+  McpCallSessionDto,
+  McpCallLogDto,
+  McpConnectionDto,
+  McpSetupDto,
+} from '@fabxpert/shared/dto/mcp.dto';
 import type { PaginatedResponse } from '@fabxpert/shared/dto/pagination.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -42,7 +38,18 @@ export class McpAdminController {
   listCalls(
     @Query() query: Record<string, string | undefined>,
   ): Promise<PaginatedResponse<McpCallLogDto>> {
-    return this.admin.listCalls(parsePagination(query));
+    return this.admin.listCalls(parsePagination(query), {
+      userId: query.userId || undefined,
+      from: query.from || undefined,
+      to: query.to || undefined,
+    });
+  }
+
+  @Get('call-sessions')
+  listCallSessions(
+    @Query() query: Record<string, string | undefined>,
+  ): Promise<PaginatedResponse<McpCallSessionDto>> {
+    return this.admin.listCallSessions(parsePagination(query));
   }
 
   @Delete('calls/:id')

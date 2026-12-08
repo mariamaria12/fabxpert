@@ -687,6 +687,7 @@ export {
   oauthAuthorizationRequestSchema,
 } from './dto/mcp.dto';
 export type {
+  McpCallSessionDto,
   McpCallLogDto,
   McpCallOutcome,
   McpConnectionDto,
@@ -702,5 +703,6 @@ export {
   listMcpConnections,
   revokeMcpConnection,
   listMcpCalls,
+  listMcpCallSessions,
   deleteMcpCall,
 } from './api/mcp';
