@@ -63,7 +63,15 @@ export class PersonController {
       account = parsed.data;
     }
 
-    return this.personService.findAll(parsePagination(query), sortBy, sortOrder, account);
+    const excludeDeactivated = query.excludeDeactivated === 'true';
+
+    return this.personService.findAll(
+      parsePagination(query),
+      sortBy,
+      sortOrder,
+      account,
+      excludeDeactivated,
+    );
   }
 
   @Get(':id')

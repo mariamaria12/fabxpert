@@ -65,6 +65,8 @@ const ALLOWED_KEYS = new Set([
   'activa',
 ]);
 
+const LEAVE_REASON = 'E2E concediu de odihnă';
+
 type ToolResult = { isError?: boolean; content: { type: string; text: string }[] };
 type Tick = { data: string; cantitate: number; sursa: string };
 type AssemblyRow = {
@@ -280,6 +282,38 @@ describe('MCP server (e2e)', () => {
         quantityDone: 2,
         note: SECRETS.manualNote,
         markedById: FIXTURES.users.admin.id,
+      },
+    });
+    // Mon 9 to Fri 13 November 2026: five working days.
+    await prisma.leaveRequest.create({
+      data: {
+        personId: FIXTURES.persons.employee1.id,
+        type: 'ODIHNA',
+        status: 'APROBAT',
+        startDate: new Date(2026, 10, 9),
+        endDate: new Date(2026, 10, 13),
+        reason: LEAVE_REASON,
+      },
+    });
+    await prisma.leaveRequest.create({
+      data: {
+        personId: FIXTURES.persons.employee1.id,
+        type: 'ODIHNA',
+        status: 'RESPINS',
+        startDate: new Date(2026, 10, 20),
+        endDate: new Date(2026, 10, 20),
+        deletedAt: new Date(),
+      },
+    });
+    // Two hours off in lieu on Thu 26 November: not a day off.
+    await prisma.leaveRequest.create({
+      data: {
+        personId: FIXTURES.persons.employee1.id,
+        type: 'RECUPERARE',
+        status: 'IN_ASTEPTARE',
+        startDate: new Date(2026, 10, 26),
+        endDate: new Date(2026, 10, 26),
+        durationMinutes: 120,
       },
     });
   }
@@ -573,7 +607,7 @@ describe('MCP server (e2e)', () => {
       expect(response.body.result.capabilities).toEqual({ tools: {} });
     });
 
-    it('lists exactly the four tools, all marked read-only', async () => {
+    it('lists exactly the five tools, all marked read-only', async () => {
       const response = await rpc(app, accessToken, 'tools/list');
       expect(response.status).toBe(200);
 
@@ -585,6 +619,7 @@ describe('MCP server (e2e)', () => {
       expect(tools.map((tool) => tool.name).sort()).toEqual([
         'activitati',
         'ansamble_proiect',
+        'concedii',
         'lista_proiecte',
         'pontaj',
       ]);
@@ -715,11 +750,76 @@ describe('MCP server (e2e)', () => {
       expect(inactive?.activa).toBe(false);
     });
 
+    it('concedii returns the requests overlapping the interval, with the reason', async () => {
+      const payload = payloadOf<{ coloane: string[]; randuri: unknown[][] }>(
+        await callTool(app, accessToken, 'concedii', {
+          de_la: '2026-11-13',
+          pana_la: '2026-11-30',
+        }),
+      );
+      expect(payload.coloane).toEqual([
+        'persoana',
+        'tip',
+        'status',
+        'de_la',
+        'pana_la',
+        'zile_lucratoare',
+        'minute',
+        'motiv',
+      ]);
+      // The deleted request on the 20th stays out; hours off count no days.
+      expect(payload.randuri).toEqual([
+        ['EmployeeOne E2E', 'ODIHNA', 'APROBAT', '2026-11-09', '2026-11-13', 5, null, LEAVE_REASON],
+        [
+          'EmployeeOne E2E',
+          'RECUPERARE',
+          'IN_ASTEPTARE',
+          '2026-11-26',
+          '2026-11-26',
+          null,
+          120,
+          null,
+        ],
+      ]);
+    });
+
+    it('concedii filters by status and refuses bad intervals', async () => {
+      const rejected = payloadOf<{ randuri: unknown[][] }>(
+        await callTool(app, accessToken, 'concedii', {
+          de_la: '2026-11-01',
+          pana_la: '2026-11-30',
+          status: 'RESPINS',
+        }),
+      );
+      const tooLong = await callTool(app, accessToken, 'concedii', {
+        de_la: '2025-01-01',
+        pana_la: '2026-01-03',
+      });
+      const reversed = await callTool(app, accessToken, 'concedii', {
+        de_la: '2026-03-02',
+        pana_la: '2026-03-01',
+      });
+      const badStatus = await callTool(app, accessToken, 'concedii', {
+        de_la: '2026-11-01',
+        pana_la: '2026-11-30',
+        status: 'ANULAT',
+      });
+
+      expect(rejected.randuri).toEqual([]);
+      expect(tooLong.isError).toBe(true);
+      expect(reversed.isError).toBe(true);
+      expect(badStatus.isError).toBe(true);
+    });
+
     it('no tool returns a field outside the agreed list, or any private value', async () => {
       const results = [
         await callTool(app, accessToken, 'lista_proiecte'),
         await callTool(app, accessToken, 'ansamble_proiect', { cod: FIXTURES.projects.ready.code }),
         await callTool(app, accessToken, 'pontaj', { de_la: '2026-11-01', pana_la: '2026-11-30' }),
+        await callTool(app, accessToken, 'concedii', {
+          de_la: '2026-11-01',
+          pana_la: '2026-11-30',
+        }),
         await callTool(app, accessToken, 'activitati'),
       ];
       const texts = results.map((result) => result.content[0].text);

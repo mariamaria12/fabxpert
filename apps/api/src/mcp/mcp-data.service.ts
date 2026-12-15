@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectStatus } from '@prisma/client';
+import { LeaveStatus, ProjectStatus } from '@prisma/client';
+import { countInclusiveLeaveDays } from '@fabxpert/shared/leaveDays';
 import { formatPersonName } from '@fabxpert/shared/personName';
 import {
   isCalendarDateString,
@@ -15,6 +16,8 @@ export const PROJECT_PAGE_SIZE = 100;
 export const ASSEMBLY_PAGE_SIZE = 100;
 export const TIMESHEET_PAGE_SIZE = 300;
 export const MAX_TIMESHEET_RANGE_DAYS = 92;
+export const LEAVE_PAGE_SIZE = 300;
+export const MAX_LEAVE_RANGE_DAYS = 366;
 
 /** A problem with what the caller sent; its message is shown to the caller. */
 export class McpToolInputError extends Error {}
@@ -37,6 +40,27 @@ function parseCursor(cursor: string | undefined): number {
 
 function nextCursor(offset: number, pageSize: number, hasMore: boolean): string | null {
   return hasMore ? String(offset + pageSize) : null;
+}
+
+/**
+ * Both ends of a range of calendar days, checked. `endExclusive` is the day
+ * after `to` at local midnight, so `to` itself is included.
+ */
+function parseDayRange(from: string, to: string, maxDays: number) {
+  if (!isCalendarDateString(from) || !isCalendarDateString(to)) {
+    throw new McpToolInputError('Datele trebuie să fie în formatul AAAA-LL-ZZ.');
+  }
+  const fromDate = parseWorkDateString(from);
+  const toDate = parseWorkDateString(to);
+  if (fromDate > toDate) {
+    throw new McpToolInputError('„de_la” trebuie să fie înainte de „pana_la”.');
+  }
+  const rangeDays = Math.round((toDate.getTime() - fromDate.getTime()) / 86_400_000);
+  if (rangeDays > maxDays) {
+    throw new McpToolInputError(`Intervalul poate avea cel mult ${maxDays} de zile.`);
+  }
+  const endExclusive = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate() + 1);
+  return { fromDate, endExclusive };
 }
 
 function toDateOnly(date: Date | null): string | null {
@@ -221,23 +245,8 @@ export class McpDataService {
   }
 
   async listTimesheets(from: string, to: string, cursor?: string): Promise<McpToolData> {
-    if (!isCalendarDateString(from) || !isCalendarDateString(to)) {
-      throw new McpToolInputError('Datele trebuie să fie în formatul AAAA-LL-ZZ.');
-    }
-    const fromDate = parseWorkDateString(from);
-    const toDate = parseWorkDateString(to);
-    if (fromDate > toDate) {
-      throw new McpToolInputError('„de_la” trebuie să fie înainte de „pana_la”.');
-    }
-    const rangeDays = Math.round((toDate.getTime() - fromDate.getTime()) / 86_400_000);
-    if (rangeDays > MAX_TIMESHEET_RANGE_DAYS) {
-      throw new McpToolInputError(
-        `Intervalul poate avea cel mult ${MAX_TIMESHEET_RANGE_DAYS} de zile.`,
-      );
-    }
+    const { fromDate, endExclusive } = parseDayRange(from, to, MAX_TIMESHEET_RANGE_DAYS);
     const offset = parseCursor(cursor);
-    // The day after `to`, at local midnight, so `to` itself is included.
-    const endExclusive = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate() + 1);
 
     const rows = await this.prisma.timesheet.findMany({
       where: { ...visibleTimesheetWhere(), workDate: { gte: fromDate, lt: endExclusive } },
@@ -267,6 +276,68 @@ export class McpDataService {
           row.durationMinutes,
         ]),
         next_cursor: nextCursor(offset, TIMESHEET_PAGE_SIZE, rows.length > TIMESHEET_PAGE_SIZE),
+      },
+    };
+  }
+
+  /** Leave requests overlapping a range of days, both ends included. */
+  async listLeaveRequests(
+    from: string,
+    to: string,
+    status: LeaveStatus | undefined,
+    cursor?: string,
+  ): Promise<McpToolData> {
+    const { fromDate, endExclusive } = parseDayRange(from, to, MAX_LEAVE_RANGE_DAYS);
+    const offset = parseCursor(cursor);
+
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: {
+        ...notDeleted(),
+        person: notDeleted(),
+        ...(status ? { status } : {}),
+        startDate: { lt: endExclusive },
+        endDate: { gte: fromDate },
+      },
+      orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      skip: offset,
+      take: LEAVE_PAGE_SIZE + 1,
+      select: {
+        type: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        durationMinutes: true,
+        reason: true,
+        person: { select: { firstName: true, lastName: true } },
+      },
+    });
+    const page = rows.slice(0, LEAVE_PAGE_SIZE);
+
+    return {
+      rowCount: page.length,
+      payload: {
+        coloane: [
+          'persoana',
+          'tip',
+          'status',
+          'de_la',
+          'pana_la',
+          'zile_lucratoare',
+          'minute',
+          'motiv',
+        ],
+        randuri: page.map((row) => [
+          formatPersonName(row.person),
+          row.type,
+          row.status,
+          workDateToDayKey(row.startDate),
+          workDateToDayKey(row.endDate),
+          // Leave taken in hours is not a day off; the app shows it in hours too.
+          row.durationMinutes === null ? countInclusiveLeaveDays(row.startDate, row.endDate) : null,
+          row.durationMinutes,
+          row.reason,
+        ]),
+        next_cursor: nextCursor(offset, LEAVE_PAGE_SIZE, rows.length > LEAVE_PAGE_SIZE),
       },
     };
   }

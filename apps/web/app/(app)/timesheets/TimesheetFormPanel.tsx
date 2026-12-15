@@ -171,7 +171,7 @@ export function TimesheetFormPanel({
     let cancelled = false;
 
     Promise.all([
-      loadAllPages((page, pageSize) => listPersons({ page, pageSize })),
+      loadAllPages((page, pageSize) => listPersons({ page, pageSize, excludeDeactivated: true })),
       listActivities(),
     ])
       .then(([personsResponse, activitiesResponse]) => {
@@ -354,6 +354,14 @@ export function TimesheetFormPanel({
     id: person.id,
     label: formatPersonName(person),
   }));
+  // A deactivated person is left out of the list, but an entry already logged
+  // for them must still show who it belongs to.
+  if (timesheet && !persons.some((person) => person.id === timesheet.personId)) {
+    personOptions.unshift({
+      id: timesheet.personId,
+      label: formatPersonName(timesheet.person),
+    });
+  }
 
   const activityOptions = activities.map((activity) => ({
     id: activity.id,

@@ -48,6 +48,11 @@ these are the deliberate differences:
 - **Tests (10).** The spec has more cases than the 32 listed (a refresh token used as an
   access token, a demoted admin, an OAuth token on the admin API, paging of the call
   log). The rate limit has no e2e test.
+- **Fifth tool, `concedii` (added 2026-12-15).** Maria asked for leave requests, reason
+  included, which lifts the `LeaveRequest` and "leave reasons" bans of 2.3. Contract in
+  2.5. Requests of soft-deleted people and soft-deleted requests are left out; the
+  reviewer and review time are not returned. The range check is shared with `pontaj`
+  (`parseDayRange`).
 - **"`typecheck` passes".** `pnpm --filter @fabxpert/api typecheck` already reported 8
   errors in four unrelated test files before this work
   (`pinned-projects-summary`, `project-availability-stream`, `project-role-visibility`,
@@ -178,11 +183,12 @@ not compute balances from it.
 
 ### 2.3 Data that must never appear in any tool output
 
-Salaries, paid overtime, leave reasons, national ID numbers, contact details (email,
+Salaries, paid overtime, national ID numbers, contact details (email,
 phone, addresses, contact person), and the free-text timesheet note (Q3). In practice:
 never select anything from `User.email`, `Person.email`, `Person.phone`, `Timesheet.notes`,
-any `Company` field other than `name`, `LeaveRequest`, `Overtime*`, `AccountingExport`,
-`AccountingPresence`. Also not requested and therefore excluded: `Project.notes`,
+any `Company` field other than `name`, `Overtime*`, `AccountingExport`,
+`AccountingPresence`. (`LeaveRequest` and its `reason` were on this list until
+2026-12-15; Maria then asked for them — see the `concedii` tool in 2.5.) Also not requested and therefore excluded: `Project.notes`,
 `Project.estimatedHours`, `Project.piecesPerTon`, `Project.weldLengthMeters`.
 
 ### 2.4 The wire contract is Romanian (deliberate exception)
@@ -291,6 +297,27 @@ small:
 
 `persoana` is `formatPersonName` (family name first). `activitate` is `null` when the
 timesheet has no activity. There is no note column (decision Q3).
+
+**`concedii(de_la, pana_la, status?, cursor?)`** — leave requests overlapping the
+interval, both dates inclusive, at most 366 days apart. `status` is one of
+`IN_ASTEPTARE`, `APROBAT`, `RESPINS`; without it, all of them. Page size 300. Order:
+start date, then creation time, then id. Same compact format as `pontaj`:
+
+```json
+{
+  "coloane": ["persoana", "tip", "status", "de_la", "pana_la", "zile_lucratoare", "minute", "motiv"],
+  "randuri": [
+    ["Popescu Ion", "ODIHNA", "APROBAT", "2026-11-09", "2026-11-13", 5, null, "Concediu de odihnă"]
+  ],
+  "next_cursor": null
+}
+```
+
+`tip` is `ODIHNA`, `MEDICAL`, `NEPLATIT`, `RECUPERARE` or `BLOOD_DONATION`.
+`zile_lucratoare` is `countInclusiveLeaveDays` (weekends and public holidays left out),
+the number the app shows, or `null` for a `RECUPERARE` taken in hours. `minute` is set
+only for that case (one day); otherwise `null`, meaning whole days. `motiv` is the free text of the request, or
+`null`.
 
 **`activitati()`** — no arguments, no pagination. Not soft-deleted activities, inactive
 ones included. Order: name.

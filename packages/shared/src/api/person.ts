@@ -16,6 +16,8 @@ export interface ListPersonsParams {
   sortOrder?: SortOrder;
   /** Left out, everyone is listed whatever their account. */
   account?: PersonAccountFilter;
+  /** Leaves out people whose account was deactivated; people without an account stay. */
+  excludeDeactivated?: boolean;
 }
 
 export function listPersons(params: ListPersonsParams = {}) {
@@ -34,6 +36,9 @@ export function listPersons(params: ListPersonsParams = {}) {
   }
   if (params.account) {
     searchParams.set('account', params.account);
+  }
+  if (params.excludeDeactivated) {
+    searchParams.set('excludeDeactivated', 'true');
   }
   const query = searchParams.toString();
   return request<PaginatedResponse<PersonDto>>(`/persons${query ? `?${query}` : ''}`);

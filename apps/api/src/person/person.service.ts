@@ -67,6 +67,7 @@ export class PersonService {
     sortBy?: PersonListSortBy,
     sortOrder: SortOrder = 'asc',
     account?: PersonAccountFilter,
+    excludeDeactivated = false,
   ): Promise<PaginatedResponse<PersonDto>> {
     const { page, pageSize } = pagination;
     const where: Prisma.PersonWhereInput = {
@@ -74,6 +75,10 @@ export class PersonService {
       ...(account === 'active' ? { user: { is: ACTIVE_ACCOUNT } } : {}),
       // No account at all, or one that was deleted or deactivated.
       ...(account === 'none' ? { NOT: { user: { is: ACTIVE_ACCOUNT } } } : {}),
+      // Same rule as "nu a pontat": no live account, or one that can sign in.
+      ...(excludeDeactivated
+        ? { AND: [{ NOT: { user: { is: { deletedAt: null, isActive: false } } } }] }
+        : {}),
     };
 
     const [total, rows] = await Promise.all([

@@ -134,6 +134,30 @@ export class McpToolsService {
         load: (args) => data.listTimesheets(args.de_la, args.pana_la, args.cursor),
       }),
       defineTool({
+        name: 'concedii',
+        title: 'Concedii',
+        description:
+          'Cererile de concediu care se suprapun cu un interval de zile (ambele capete ' +
+          'incluse, cel mult 366 de zile). Format compact, ca la pontaj: „coloane” dă numele ' +
+          'coloanelor o singură dată, iar „randuri” are valorile în aceeași ordine. „tip” este ' +
+          'ODIHNA, MEDICAL, NEPLATIT, RECUPERARE sau BLOOD_DONATION (donare de sânge). ' +
+          '„status” este IN_ASTEPTARE, APROBAT sau RESPINS. „zile_lucratoare” numără zilele ' +
+          'dintre de_la și pana_la fără weekend și sărbători legale. „minute” are valoare doar ' +
+          'la o RECUPERARE luată pe ore (o singură zi), iar atunci „zile_lucratoare” e null; ' +
+          'altfel „minute” e null și concediul e pe zile întregi. „motiv” este textul scris la ' +
+          `cerere și poate fi null. ${PAGINATION_HINT}`,
+        input: z.object({
+          de_la: z.string().describe('Prima zi, în formatul AAAA-LL-ZZ.'),
+          pana_la: z.string().describe('Ultima zi, în formatul AAAA-LL-ZZ.'),
+          status: z
+            .enum(['IN_ASTEPTARE', 'APROBAT', 'RESPINS'])
+            .optional()
+            .describe('Filtrează după status. Fără el, toate cererile.'),
+          cursor: cursorArgument,
+        }),
+        load: (args) => data.listLeaveRequests(args.de_la, args.pana_la, args.status, args.cursor),
+      }),
+      defineTool({
         name: 'activitati',
         title: 'Activități',
         description:

@@ -68,6 +68,21 @@ describe('Person list sort (e2e)', () => {
     expect(none).not.toContain(FIXTURES.persons.employee1.id);
   });
 
+  it('excludeDeactivated leaves out deactivated accounts but keeps people without one', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/persons')
+      .query({ excludeDeactivated: 'true', pageSize: '50' })
+      .set(authHeader(adminCookie))
+      .expect(200);
+    const ids = response.body.data.map((row: { id: string }) => row.id) as string[];
+
+    expect(ids).not.toContain(FIXTURES.persons.inactive.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([FIXTURES.persons.employee1.id, FIXTURES.persons.unassigned.id]),
+    );
+    expect(response.body.meta.total).toBe(ids.length);
+  });
+
   it('rejects invalid sortBy', async () => {
     const response = await request(app.getHttpServer())
       .get('/persons')
