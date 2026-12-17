@@ -411,77 +411,110 @@ export function AssemblyLogView({
 
               const canSelect = !isBusy && (state?.isSelectable ?? false);
               const showQuantity = isSelected && state !== null && !state.isComplete;
+              const isComplete = state?.isComplete ?? false;
 
               return (
-                  <li key={assembly.id}>
-                    <label
-                      className={`flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors ${
-                        canSelect
-                          ? 'cursor-pointer hover:bg-surface-raised'
+                <li key={assembly.id}>
+                  <label
+                    className={`flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors ${
+                      canSelect
+                        ? 'cursor-pointer hover:bg-surface-raised'
+                        : isComplete
+                          ? 'cursor-default'
                           : 'cursor-not-allowed opacity-50'
-                      } ${isSelected ? 'bg-surface-raised' : ''}`}
-                      title={
-                        state?.isLockedByTimesheets
-                          ? 'Acoperit din pontaje — se corectează din Pontaje'
+                    } ${isSelected ? 'bg-surface-raised' : ''}`}
+                    title={
+                      state?.isLockedByTimesheets
+                        ? 'Efectuat din pontaje — se corectează din Pontaje'
+                        : isComplete
+                          ? 'Efectuat manual — selectează rândul ca să ștergi marcajul'
                           : undefined
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      disabled={!canSelect}
+                      onChange={() => toggleRow(assembly.id)}
+                      aria-label={
+                        isComplete ? `${assembly.name}, efectuat` : `Selectează ${assembly.name}`
                       }
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={!canSelect}
-                        onChange={() => toggleRow(assembly.id)}
-                        className="size-4 shrink-0 rounded border-border accent-accent"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-text-primary">
-                          {assembly.name}
-                        </span>
-                        {meta && (
-                          <span className="block truncate text-xs text-text-muted">{meta}</span>
-                        )}
+                      // A finished line shows its done tick instead; the box stays
+                      // for selection, since a manual mark is cleared by selecting it.
+                      className={
+                        isComplete
+                          ? 'peer sr-only'
+                          : 'size-4 shrink-0 rounded border-border accent-accent'
+                      }
+                    />
+                    {isComplete && (
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-4 shrink-0 items-center justify-center rounded bg-success text-surface peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
+                          isSelected ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : ''
+                        }`}
+                      >
+                        <i className="ti ti-check text-xs leading-none" />
                       </span>
-                      {state && (
-                        <span className="flex shrink-0 items-center gap-2">
-                          {state.manual > 0 && (
-                            <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted">
-                              manual
-                            </span>
-                          )}
-                          {state.isLockedByTimesheets && (
-                            <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted">
-                              pontat
-                            </span>
-                          )}
-                          {showQuantity ? (
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={quantities[assembly.id] ?? String(state.remaining)}
-                              disabled={isBusy}
-                              aria-label={`Bucăți de marcat pentru ${assembly.name}`}
-                              onClick={(event) => event.preventDefault()}
-                              onChange={(event) =>
-                                setQuantities((current) => ({
-                                  ...current,
-                                  [assembly.id]: sanitizeQuantity(event.target.value),
-                                }))
-                              }
-                              className="w-14 rounded border border-border bg-surface px-1.5 py-0.5 text-right font-mono text-xs tabular-nums text-text-primary focus:border-accent focus:outline-none"
-                            />
-                          ) : null}
-                          <span
-                            className={`w-16 text-right font-mono text-xs tabular-nums ${
-                              state.isComplete ? 'text-success-text' : 'text-text-muted'
-                            }`}
-                          >
-                            {state.done} / {assembly.quantity}
-                          </span>
-                        </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block truncate text-sm ${
+                          isComplete ? 'text-text-secondary' : 'text-text-primary'
+                        }`}
+                      >
+                        {assembly.name}
+                      </span>
+                      {meta && (
+                        <span className="block truncate text-xs text-text-muted">{meta}</span>
                       )}
-                    </label>
-                  </li>
-                );
+                    </span>
+                    {state && (
+                      <span className="flex shrink-0 items-center gap-2">
+                        {state.isComplete && (
+                          <span className="rounded-full bg-success-bg px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-success-text">
+                            efectuat
+                          </span>
+                        )}
+                        {state.manual > 0 && (
+                          <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted">
+                            manual
+                          </span>
+                        )}
+                        {state.isLockedByTimesheets && (
+                          <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-muted">
+                            pontat
+                          </span>
+                        )}
+                        {showQuantity ? (
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={quantities[assembly.id] ?? String(state.remaining)}
+                            disabled={isBusy}
+                            aria-label={`Bucăți de marcat pentru ${assembly.name}`}
+                            onClick={(event) => event.preventDefault()}
+                            onChange={(event) =>
+                              setQuantities((current) => ({
+                                ...current,
+                                [assembly.id]: sanitizeQuantity(event.target.value),
+                              }))
+                            }
+                            className="w-14 rounded border border-border bg-surface px-1.5 py-0.5 text-right font-mono text-xs tabular-nums text-text-primary focus:border-accent focus:outline-none"
+                          />
+                        ) : null}
+                        <span
+                          className={`w-16 text-right font-mono text-xs tabular-nums ${
+                            state.isComplete ? 'text-success-text' : 'text-text-muted'
+                          }`}
+                        >
+                          {state.done} / {assembly.quantity}
+                        </span>
+                      </span>
+                    )}
+                  </label>
+                </li>
+              );
             })}
           </ul>
         )}
