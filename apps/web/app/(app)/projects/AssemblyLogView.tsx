@@ -113,9 +113,8 @@ function countLabel(count: number, singular: string, plural: string): string {
  * pieces finished before the project reached the app.
  *
  * One tab per activity that tracks assemblies, in the order fabrication runs
- * them. Marking a set moves to the next tab with the same marks still selected,
- * because a batch that was assembled is usually the batch about to be welded —
- * the selection is a suggestion, and unticking a few is the expected move.
+ * them. Marking a set moves to the next tab with an empty selection: carrying
+ * the marks over made it too easy to log the next step by accident.
  */
 export function AssemblyLogView({
   projectId,
@@ -281,12 +280,12 @@ export function AssemblyLogView({
             'success',
           );
           setActiveActivityId(nextActivity.id);
-          setQuantities({});
         } else {
           showToast(countLabel(marked, 'ansamblu marcat', 'ansamble marcate'), 'success');
-          setSelectedIds(new Set());
-          setQuantities({});
         }
+        setSelectedIds(new Set());
+        setQuantities({});
+        setNote('');
       },
     );
   }
@@ -325,8 +324,13 @@ export function AssemblyLogView({
                 aria-selected={isActive}
                 disabled={isBusy}
                 onClick={() => {
+                  if (isActive) {
+                    return;
+                  }
                   setActiveActivityId(activity.id);
+                  setSelectedIds(new Set());
                   setQuantities({});
+                  setNote('');
                 }}
                 className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   isActive
