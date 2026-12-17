@@ -1,13 +1,6 @@
 import { listActivePolls } from '@fabxpert/shared';
 import type { PollDto } from '@fabxpert/shared';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 interface PollsContextValue {
   /** Polls still running — the ones with no answer yet block the app on open. */
@@ -68,5 +61,13 @@ export function usePollsContext(): PollsContextValue {
 
 /** A poll the user hasn't answered yet. */
 export function isUnanswered(poll: PollDto): boolean {
-  return poll.myOptionIds.length === 0;
+  return !poll.hasAnswered;
+}
+
+/**
+ * Put in front of the app on open until answered. A leave calendar never is —
+ * not wanting days off is a fine answer, so it waits in the home banner.
+ */
+export function blocksAppOnOpen(poll: PollDto): boolean {
+  return poll.kind === 'CHOICE' && isUnanswered(poll);
 }

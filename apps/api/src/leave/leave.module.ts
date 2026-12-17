@@ -8,5 +8,6 @@ import { LeaveService } from './leave.service';
   imports: [PrismaModule, OvertimeModule],
   controllers: [LeaveController],
   providers: [LeaveService],
+  exports: [LeaveService],
 })
 export class LeaveModule {}

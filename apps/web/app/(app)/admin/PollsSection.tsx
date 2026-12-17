@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  formatLeaveDayRange,
   formatPollAnswerCount,
   formatPollDeadline,
   listPolls,
@@ -153,9 +154,7 @@ export function PollsSection({ active }: PollsSectionProps) {
         </div>
       )}
 
-      {loading && polls.length === 0 && (
-        <p className="mt-6 text-sm text-text-muted">Se încarcă…</p>
-      )}
+      {loading && polls.length === 0 && <p className="mt-6 text-sm text-text-muted">Se încarcă…</p>}
 
       {!loading && !error && polls.length === 0 && (
         <p className="mt-6 text-sm text-text-muted">Niciun sondaj încă.</p>
@@ -176,7 +175,9 @@ export function PollsSection({ active }: PollsSectionProps) {
                     <span className="truncate text-sm text-text-primary">{poll.title}</span>
                   </div>
                   <p className="mt-1 text-xs text-text-muted">
-                    {poll.options.length} opțiuni
+                    {poll.kind === 'LEAVE_CALENDAR' && poll.calendarStartsOn && poll.calendarEndsOn
+                      ? `Calendar concediu · ${formatLeaveDayRange(poll.calendarStartsOn, poll.calendarEndsOn)}`
+                      : `${poll.options.length} opțiuni`}
                     {poll.status !== 'DRAFT' &&
                       ` · ${formatPollAnswerCount(poll.answerCount)} din ${poll.audienceCount}`}
                     {poll.closesOn && ` · până pe ${formatPollDeadline(poll.closesOn)}`}

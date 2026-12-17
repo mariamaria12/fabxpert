@@ -51,10 +51,20 @@ export function PollBanner() {
               <ChartIcon />
             </span>
             <span className="poll-banner-text">
-              <span className="poll-banner-title">Aveți un sondaj în desfășurare</span>
+              <span className="poll-banner-title">
+                {poll.kind === 'LEAVE_CALENDAR'
+                  ? 'Alege zilele de concediu'
+                  : 'Aveți un sondaj în desfășurare'}
+              </span>
               <span className="poll-banner-body">{poll.title}</span>
               <span className="poll-banner-hint">
-                {isUnanswered(poll) ? 'Nu ai răspuns încă' : 'Vezi sau schimbă răspunsul'}
+                {poll.kind === 'LEAVE_CALENDAR'
+                  ? isUnanswered(poll)
+                    ? 'Deschide calendarul'
+                    : 'Vezi sau schimbă zilele'
+                  : isUnanswered(poll)
+                    ? 'Nu ai răspuns încă'
+                    : 'Vezi sau schimbă răspunsul'}
               </span>
             </span>
           </button>

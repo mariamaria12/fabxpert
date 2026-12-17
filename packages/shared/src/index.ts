@@ -492,12 +492,18 @@ export {
   reopenPoll,
   deletePoll,
   votePoll,
+  getPollLeaveCalendar,
+  answerLeaveCalendarPoll,
+  previewLeaveCalendar,
 } from './api/poll';
 export {
   createPollSchema,
   updatePollSchema,
   votePollSchema,
+  answerLeaveCalendarSchema,
+  leaveCalendarPreviewQuerySchema,
   POLL_STATUS_VALUES,
+  POLL_KIND_VALUES,
   POLL_MIN_OPTIONS,
   POLL_MAX_OPTIONS,
   POLL_TITLE_MAX_LENGTH,
@@ -509,6 +515,14 @@ export type {
   PollOptionDto,
   PollVoterDto,
   PollStatus,
+  PollKind,
+  PollLeaveAnswerDto,
+  PollLeaveRequestDto,
+  LeaveCalendarDto,
+  LeaveCalendarBalanceDto,
+  LeaveCalendarRequestDto,
+  AnswerLeaveCalendarInput,
+  AnswerLeaveCalendarResponse,
   CreatePollInput,
   UpdatePollInput,
   VotePollInput,
@@ -519,6 +533,14 @@ export {
   formatPollAnswerCount,
   formatPollDeadline,
 } from './pollLabels';
+export {
+  LEAVE_CALENDAR_MAX_DAYS,
+  listDayKeys,
+  groupLeaveDays,
+  buildLeaveCalendarMonths,
+  formatLeaveDayRange,
+} from './leaveCalendar';
+export type { LeaveDayRun, LeaveCalendarMonth } from './leaveCalendar';
 
 export {
   listTasks,

@@ -4,7 +4,9 @@ import {
   closePoll,
   deletePoll,
   formatPollAnswerCount,
+  formatLeaveDayRange,
   formatPollDeadline,
+  getLeaveStatusLabel,
   getPollStatusLabel,
   publishPoll,
   reopenPoll,
@@ -221,6 +223,8 @@ export function PollDetailPanel({
           )}
         </div>
 
+        {poll.kind === 'LEAVE_CALENDAR' && <LeaveCalendarResults poll={poll} />}
+
         <div className="flex flex-col gap-3">
           {poll.options.map((option) => {
             const share = totalVotes > 0 ? Math.round((option.voteCount / totalVotes) * 100) : 0;
@@ -262,6 +266,94 @@ export function PollDetailPanel({
         )}
       </div>
     </SlideOverPanel>
+  );
+}
+
+function formatDayCount(count: number): string {
+  return count === 1 ? '1 zi' : `${count} zile`;
+}
+
+function LeaveCalendarResults({ poll }: { poll: PollDto }) {
+  const answers = poll.leaveAnswers ?? [];
+  const notAnswered = poll.notAnsweredNames ?? [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {poll.calendarStartsOn && poll.calendarEndsOn && (
+        <p className="text-xs text-text-muted">
+          Calendar: {formatLeaveDayRange(poll.calendarStartsOn, poll.calendarEndsOn)}
+          {poll.showLeaveBalance ? ' · arată zilele disponibile' : ''}
+          {poll.showPublicHolidays ? ' · arată sărbătorile legale' : ''}
+        </p>
+      )}
+
+      {poll.status !== 'DRAFT' && (
+        <div>
+          <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+            Zile cerute
+          </h4>
+          {answers.length === 0 ? (
+            <p className="mt-2 text-sm text-text-muted">Nimeni n-a ales zile încă.</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2">
+              {answers.map((answer) => (
+                <li key={answer.personId} className="rounded-md border border-border-subtle p-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm text-text-primary">{answer.name}</span>
+                    <span className="shrink-0 text-xs text-text-muted">
+                      {formatDayCount(
+                        answer.requests
+                          .filter((request) => request.status !== 'RESPINS')
+                          .reduce((sum, request) => sum + request.dayCount, 0),
+                      )}
+                    </span>
+                  </div>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {answer.requests.map((request) => (
+                      <li
+                        key={request.id}
+                        className={`rounded-full px-2 py-0.5 text-xs ${
+                          request.status === 'APROBAT'
+                            ? 'bg-accent/10 text-accent'
+                            : request.status === 'RESPINS'
+                              ? 'bg-surface-raised text-text-muted line-through'
+                              : 'bg-surface-raised text-text-secondary'
+                        }`}
+                        title={getLeaveStatusLabel(request.status)}
+                      >
+                        {formatLeaveDayRange(request.startDate, request.endDate)} ·{' '}
+                        {getLeaveStatusLabel(request.status).toLowerCase()}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-text-muted">
+            Cererile se aprobă din pagina de concedii, ca oricare altele.
+          </p>
+        </div>
+      )}
+
+      {poll.status !== 'DRAFT' && notAnswered.length > 0 && (
+        <div>
+          <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+            N-au ales zile ({notAnswered.length})
+          </h4>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {notAnswered.map((name) => (
+              <li
+                key={name}
+                className="rounded-full bg-surface-raised px-2 py-0.5 text-xs text-text-secondary"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

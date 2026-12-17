@@ -8,10 +8,15 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Query,
   Req,
 } from '@nestjs/common';
 import { Request } from 'express';
 import {
+  answerLeaveCalendarSchema,
+  leaveCalendarPreviewQuerySchema,
+  type AnswerLeaveCalendarInput,
   createPollSchema,
   updatePollSchema,
   votePollSchema,
@@ -23,6 +28,7 @@ import { z } from 'zod';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { PollLeaveCalendarService } from './poll-leave-calendar.service';
 import { PollService } from './poll.service';
 
 const idParamSchema = z.string().trim().min(1);
@@ -30,7 +36,10 @@ const idParamSchema = z.string().trim().min(1);
 @Controller('polls')
 @Roles('ADMIN')
 export class PollController {
-  constructor(private readonly pollService: PollService) {}
+  constructor(
+    private readonly pollService: PollService,
+    private readonly leaveCalendar: PollLeaveCalendarService,
+  ) {}
 
   @Get()
   findAll(@Req() req: Request & { user: AuthenticatedUser }) {
@@ -42,6 +51,38 @@ export class PollController {
   @Roles('ADMIN', 'EMPLOYEE')
   findActive(@Req() req: Request & { user: AuthenticatedUser }) {
     return this.pollService.findActiveForUser(req.user.id);
+  }
+
+  /** Admin preview of someone's calendar, before the poll is even saved. Above `:id` too. */
+  @Get('leave-calendar-preview')
+  previewLeaveCalendar(
+    @Query(new ZodValidationPipe(leaveCalendarPreviewQuerySchema))
+    query: {
+      personId: string;
+      from: string;
+      to: string;
+    },
+  ) {
+    return this.leaveCalendar.preview(query.personId, query.from, query.to);
+  }
+
+  @Get(':id/leave-calendar')
+  @Roles('ADMIN', 'EMPLOYEE')
+  getLeaveCalendar(
+    @Param('id', new ZodValidationPipe(idParamSchema)) id: string,
+    @Req() req: Request & { user: AuthenticatedUser },
+  ) {
+    return this.leaveCalendar.getForUser(id, req.user.id);
+  }
+
+  @Put(':id/leave-days')
+  @Roles('ADMIN', 'EMPLOYEE')
+  answerLeaveCalendar(
+    @Param('id', new ZodValidationPipe(idParamSchema)) id: string,
+    @Body(new ZodValidationPipe(answerLeaveCalendarSchema)) input: AnswerLeaveCalendarInput,
+    @Req() req: Request & { user: AuthenticatedUser },
+  ) {
+    return this.leaveCalendar.answer(id, req.user.id, input);
   }
 
   @Get(':id')

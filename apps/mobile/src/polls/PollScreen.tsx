@@ -1,6 +1,7 @@
 import { ApiError, formatPollAnswerCount, formatPollDeadline, votePoll } from '@fabxpert/shared';
 import type { PollDto } from '@fabxpert/shared';
 import { useState } from 'react';
+import { LeaveCalendarPollScreen } from './LeaveCalendarPollScreen';
 
 interface PollScreenProps {
   poll: PollDto;
@@ -15,21 +16,35 @@ interface PollScreenProps {
 function CloseIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
+/** The poll itself, in the form its kind asks for. */
+export function PollScreen(props: PollScreenProps) {
+  if (props.poll.kind === 'LEAVE_CALENDAR') {
+    return (
+      <LeaveCalendarPollScreen
+        poll={props.poll}
+        onAnswered={props.onAnswered}
+        onDismiss={props.onDismiss}
+      />
+    );
+  }
+  return <ChoicePollScreen {...props} />;
+}
+
 /**
- * The poll itself: the vote form, or the tally once the user has answered —
- * employees only ever see the counts, never who voted what.
+ * The vote form, or the tally once the user has answered — employees only ever
+ * see the counts, never who voted what.
  */
-export function PollScreen({
-  poll,
-  dismissible = false,
-  onAnswered,
-  onDismiss,
-}: PollScreenProps) {
+function ChoicePollScreen({ poll, dismissible = false, onAnswered, onDismiss }: PollScreenProps) {
   const hasAnswered = poll.myOptionIds.length > 0;
   const [selectedIds, setSelectedIds] = useState<string[]>(poll.myOptionIds);
   // An already-answered poll opens on the tally; sending an answer closes the
@@ -173,11 +188,7 @@ export function PollScreen({
           disabled={isSubmitting || selectedIds.length === 0}
           onClick={() => void handleSubmit()}
         >
-          {isSubmitting
-            ? 'Se trimite…'
-            : hasAnswered
-              ? 'Salvează răspunsul'
-              : 'Trimite răspunsul'}
+          {isSubmitting ? 'Se trimite…' : hasAnswered ? 'Salvează răspunsul' : 'Trimite răspunsul'}
         </button>
       </div>
     </div>

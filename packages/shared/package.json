@@ -93,6 +93,10 @@
       "types": "./dist/leaveLabels.d.ts",
       "default": "./dist/leaveLabels.js"
     },
+    "./leaveCalendar": {
+      "types": "./dist/leaveCalendar.d.ts",
+      "default": "./dist/leaveCalendar.js"
+    },
     "./pollLabels": {
       "types": "./dist/pollLabels.d.ts",
       "default": "./dist/pollLabels.js"

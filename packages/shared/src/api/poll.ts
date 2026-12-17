@@ -1,5 +1,8 @@
 import { request } from './client';
 import type {
+  AnswerLeaveCalendarInput,
+  AnswerLeaveCalendarResponse,
+  LeaveCalendarDto,
   CreatePollInput,
   PollDto,
   PublishPollResponse,
@@ -58,4 +61,23 @@ export function votePoll(id: string, input: VotePollInput) {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** The signed-in user's leave inside a leave calendar poll's window. */
+export function getPollLeaveCalendar(id: string) {
+  return request<LeaveCalendarDto>(`/polls/${id}/leave-calendar`);
+}
+
+/** Replaces the user's pending days for the poll; approved ones stay as they are. */
+export function answerLeaveCalendarPoll(id: string, input: AnswerLeaveCalendarInput) {
+  return request<AnswerLeaveCalendarResponse>(`/polls/${id}/leave-days`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Admin only — someone's calendar for any window, so a poll can be previewed before saving. */
+export function previewLeaveCalendar(params: { personId: string; from: string; to: string }) {
+  const query = new URLSearchParams(params).toString();
+  return request<LeaveCalendarDto>(`/polls/leave-calendar-preview?${query}`);
 }

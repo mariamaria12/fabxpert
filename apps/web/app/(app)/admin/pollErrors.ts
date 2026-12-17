@@ -14,6 +14,13 @@ const MESSAGES: Record<string, string> = {
   'Answer mode can only be changed while the poll is a draft':
     'Modul de răspuns nu mai poate fi schimbat după publicare.',
   'This poll is not open for answers': 'Sondajul nu mai acceptă răspunsuri.',
+  'Poll type can only be changed while the poll is a draft':
+    'Tipul sondajului nu mai poate fi schimbat după publicare.',
+  'A leave calendar poll needs a start and an end day':
+    'Calendarul are nevoie de prima și ultima zi.',
+  'Calendar end must be on or after its start': 'Ultima zi trebuie să fie după prima.',
+  'The calendar cannot leave out days people already asked for':
+    'Intervalul nu poate exclude zile pe care angajații le-au cerut deja.',
 };
 
 export function pollErrorMessage(caught: unknown): string {

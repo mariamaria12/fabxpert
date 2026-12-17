@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import type {
   CreatePollInput,
   PollDto,
+  PollLeaveAnswerDto,
   PollOptionDto,
   PollVoterDto,
   UpdatePollInput,
@@ -18,6 +19,7 @@ import { notDeleted } from '../common/prisma/soft-delete.util';
 import { NotificationService } from '../notification/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { formatPersonName } from '@fabxpert/shared/personName';
+import { countInclusiveLeaveDays } from '@fabxpert/shared/leaveDays';
 
 const pollInclude = {
   createdBy: { include: { person: true } },
@@ -25,9 +27,21 @@ const pollInclude = {
     orderBy: { position: 'asc' },
     include: { votes: { include: { user: { include: { person: true } } } } },
   },
+  leaveRequests: {
+    where: { deletedAt: null },
+    orderBy: { startDate: 'asc' },
+    include: { person: { select: { id: true, firstName: true, lastName: true } } },
+  },
 } satisfies Prisma.PollInclude;
 
 type PollWithRelations = Prisma.PollGetPayload<{ include: typeof pollInclude }>;
+
+/** Who is looking at a poll: their account, the person behind it, and whether they see names. */
+interface PollViewer {
+  userId: string;
+  personId: string | null;
+  isAdmin: boolean;
+}
 
 /**
  * Who a poll goes to, and what the answer rate counts against: active employee
@@ -56,6 +70,21 @@ function endOfDay(dayKey: string): Date {
   return date;
 }
 
+/** Calendar fields as stored: only a leave calendar poll keeps a window. */
+function calendarWindowData(input: { calendarStartsOn?: string; calendarEndsOn?: string }): {
+  calendarStartsOn?: Date;
+  calendarEndsOn?: Date;
+} {
+  return {
+    ...(input.calendarStartsOn !== undefined
+      ? { calendarStartsOn: parseWorkDateString(input.calendarStartsOn) }
+      : {}),
+    ...(input.calendarEndsOn !== undefined
+      ? { calendarEndsOn: parseWorkDateString(input.calendarEndsOn) }
+      : {}),
+  };
+}
+
 function toVoterDto(vote: {
   userId: string;
   user: { person: { firstName: string; lastName: string } };
@@ -81,8 +110,11 @@ export class PollService {
       orderBy: { createdAt: 'desc' },
     });
 
-    const audienceCount = await this.countAudience();
-    return polls.map((poll) => this.toDto(poll, currentUserId, true, audienceCount));
+    const [viewer, audience] = await Promise.all([
+      this.viewerFor(currentUserId, true),
+      this.loadAudience(),
+    ]);
+    return polls.map((poll) => this.toDto(poll, viewer, audience));
   }
 
   /**
@@ -101,7 +133,8 @@ export class PollService {
       orderBy: { publishedAt: 'asc' },
     });
 
-    return polls.map((poll) => this.toDto(poll, userId, false, 0));
+    const viewer = await this.viewerFor(userId, false);
+    return polls.map((poll) => this.toDto(poll, viewer, []));
   }
 
   async findOne(id: string, currentUserId: string, isAdmin: boolean): Promise<PollDto> {
@@ -112,26 +145,41 @@ export class PollService {
       throw new NotFoundException(`Poll with id ${id} not found`);
     }
 
-    const audienceCount = isAdmin ? await this.countAudience() : 0;
-    return this.toDto(poll, currentUserId, isAdmin, audienceCount);
+    const [viewer, audience] = await Promise.all([
+      this.viewerFor(currentUserId, isAdmin),
+      isAdmin ? this.loadAudience() : Promise.resolve([]),
+    ]);
+    return this.toDto(poll, viewer, audience);
   }
 
   async create(input: CreatePollInput, createdByUserId: string): Promise<PollDto> {
+    const kind = input.kind ?? 'CHOICE';
+    const isCalendar = kind === 'LEAVE_CALENDAR';
     const created = await this.prisma.poll.create({
       data: {
+        kind,
         title: input.title,
         description: normalizeDescription(input.description),
-        allowMultiple: input.allowMultiple ?? false,
+        allowMultiple: isCalendar ? false : (input.allowMultiple ?? false),
         closesAt: input.closesOn ? endOfDay(input.closesOn) : null,
+        ...(isCalendar ? calendarWindowData(input) : {}),
+        showLeaveBalance: input.showLeaveBalance ?? true,
+        showPublicHolidays: input.showPublicHolidays ?? true,
         createdByUserId,
         options: {
-          create: input.options.map((label, position) => ({ label, position })),
+          create: isCalendar
+            ? []
+            : (input.options ?? []).map((label, position) => ({ label, position })),
         },
       },
       include: pollInclude,
     });
 
-    return this.toDto(created, createdByUserId, true, await this.countAudience());
+    const [viewer, audience] = await Promise.all([
+      this.viewerFor(createdByUserId, true),
+      this.loadAudience(),
+    ]);
+    return this.toDto(created, viewer, audience);
   }
 
   /**
@@ -147,6 +195,42 @@ export class PollService {
     if (input.allowMultiple !== undefined && poll.status !== 'DRAFT') {
       throw new ConflictException('Answer mode can only be changed while the poll is a draft');
     }
+    if (input.kind !== undefined && input.kind !== poll.kind && poll.status !== 'DRAFT') {
+      throw new ConflictException('Poll type can only be changed while the poll is a draft');
+    }
+
+    const nextKind = input.kind ?? poll.kind;
+    const isCalendar = nextKind === 'LEAVE_CALENDAR';
+    const nextStartsOn =
+      input.calendarStartsOn ??
+      (poll.calendarStartsOn ? workDateToDayKey(poll.calendarStartsOn) : null);
+    const nextEndsOn =
+      input.calendarEndsOn ?? (poll.calendarEndsOn ? workDateToDayKey(poll.calendarEndsOn) : null);
+    if (isCalendar && (!nextStartsOn || !nextEndsOn)) {
+      throw new BadRequestException('A leave calendar poll needs a start and an end day');
+    }
+    if (isCalendar && nextStartsOn && nextEndsOn && nextEndsOn < nextStartsOn) {
+      throw new BadRequestException('Calendar end must be on or after its start');
+    }
+    // Shrinking the window would strand days people already asked for outside it.
+    if (
+      isCalendar &&
+      poll.status !== 'DRAFT' &&
+      poll.leaveRequests.length > 0 &&
+      nextStartsOn &&
+      nextEndsOn
+    ) {
+      // Rejected days hold nothing, so they don't pin the window.
+      const outside = poll.leaveRequests.some(
+        (request) =>
+          request.status !== 'RESPINS' &&
+          (workDateToDayKey(request.startDate) < nextStartsOn ||
+            workDateToDayKey(request.endDate) > nextEndsOn),
+      );
+      if (outside) {
+        throw new ConflictException('The calendar cannot leave out days people already asked for');
+      }
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await tx.poll.update({
@@ -156,14 +240,28 @@ export class PollService {
           ...(input.description !== undefined
             ? { description: normalizeDescription(input.description) }
             : {}),
-          ...(input.allowMultiple !== undefined ? { allowMultiple: input.allowMultiple } : {}),
+          ...(input.kind !== undefined ? { kind: input.kind } : {}),
+          ...(input.allowMultiple !== undefined && !isCalendar
+            ? { allowMultiple: input.allowMultiple }
+            : {}),
+          ...(isCalendar
+            ? calendarWindowData(input)
+            : { calendarStartsOn: null, calendarEndsOn: null }),
+          ...(input.showLeaveBalance !== undefined
+            ? { showLeaveBalance: input.showLeaveBalance }
+            : {}),
+          ...(input.showPublicHolidays !== undefined
+            ? { showPublicHolidays: input.showPublicHolidays }
+            : {}),
           ...(input.closesOn !== undefined
             ? { closesAt: input.closesOn ? endOfDay(input.closesOn) : null }
             : {}),
         },
       });
 
-      if (input.options !== undefined) {
+      if (isCalendar && poll.options.length > 0) {
+        await tx.pollOption.deleteMany({ where: { pollId: id } });
+      } else if (!isCalendar && input.options !== undefined) {
         await tx.pollOption.deleteMany({ where: { pollId: id } });
         await tx.pollOption.createMany({
           data: input.options.map((label, position) => ({ pollId: id, label, position })),
@@ -187,8 +285,11 @@ export class PollService {
     if (poll.status === 'CLOSED') {
       throw new ConflictException('This poll is closed');
     }
-    if (poll.options.length < 2) {
+    if (poll.kind === 'CHOICE' && poll.options.length < 2) {
       throw new BadRequestException('A poll needs at least two options before publishing');
+    }
+    if (poll.kind === 'LEAVE_CALENDAR' && (!poll.calendarStartsOn || !poll.calendarEndsOn)) {
+      throw new BadRequestException('A leave calendar poll needs a start and an end day');
     }
 
     await this.prisma.poll.update({
@@ -205,7 +306,7 @@ export class PollService {
       userIds: recipients.map((recipient) => recipient.id),
       kind: 'POLL',
       source: 'ADMIN',
-      title: 'Sondaj nou',
+      title: poll.kind === 'LEAVE_CALENDAR' ? 'Alege zilele de concediu' : 'Sondaj nou',
       body: poll.title,
       createdByUserId: currentUserId,
       pollId: poll.id,
@@ -267,11 +368,9 @@ export class PollService {
   async vote(id: string, input: VotePollInput, userId: string): Promise<PollDto> {
     const poll = await this.loadPoll(id);
 
-    if (poll.status !== 'OPEN') {
-      throw new ConflictException('This poll is not open for answers');
-    }
-    if (poll.closesAt && poll.closesAt.getTime() < Date.now()) {
-      throw new ConflictException('This poll is closed');
+    this.assertAcceptsAnswers(poll);
+    if (poll.kind !== 'CHOICE') {
+      throw new BadRequestException('This poll is answered on its calendar');
     }
 
     const optionIds = [...new Set(input.optionIds)];
@@ -291,15 +390,30 @@ export class PollService {
       }),
     ]);
 
-    await this.prisma.notification.updateMany({
-      where: { pollId: id, userId, dismissedAt: null },
-      data: { dismissedAt: new Date() },
-    });
+    await this.dismissNotificationFor(id, userId);
 
     return this.findOne(id, userId, false);
   }
 
-  private async loadPoll(id: string): Promise<PollWithRelations> {
+  /** Throws unless the poll is open and its deadline hasn't passed. */
+  assertAcceptsAnswers(poll: { status: string; closesAt: Date | null }): void {
+    if (poll.status !== 'OPEN') {
+      throw new ConflictException('This poll is not open for answers');
+    }
+    if (poll.closesAt && poll.closesAt.getTime() < Date.now()) {
+      throw new ConflictException('This poll is closed');
+    }
+  }
+
+  /** Marks the poll's notification read once the user has answered it. */
+  async dismissNotificationFor(pollId: string, userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { pollId, userId, dismissedAt: null },
+      data: { dismissedAt: new Date() },
+    });
+  }
+
+  async loadPoll(id: string): Promise<PollWithRelations> {
     const poll = await this.prisma.poll.findFirst({
       where: { id, ...notDeleted() },
       include: pollInclude,
@@ -310,8 +424,23 @@ export class PollService {
     return poll;
   }
 
-  private countAudience(): Promise<number> {
-    return this.prisma.user.count({ where: pollAudienceWhere() });
+  private loadAudience(): Promise<{ personId: string; name: string }[]> {
+    return this.prisma.user
+      .findMany({
+        where: pollAudienceWhere(),
+        select: { personId: true, person: { select: { firstName: true, lastName: true } } },
+      })
+      .then((users) =>
+        users.map((user) => ({ personId: user.personId, name: formatPersonName(user.person) })),
+      );
+  }
+
+  private async viewerFor(userId: string, isAdmin: boolean): Promise<PollViewer> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { personId: true },
+    });
+    return { userId, personId: user?.personId ?? null, isAdmin };
   }
 
   /** A closed or deleted poll shouldn't keep nagging from the notification list. */
@@ -324,10 +453,12 @@ export class PollService {
 
   private toDto(
     poll: PollWithRelations,
-    currentUserId: string,
-    includeVoters: boolean,
-    audienceCount: number,
+    viewer: PollViewer,
+    audience: { personId: string; name: string }[],
   ): PollDto {
+    const currentUserId = viewer.userId;
+    const includeVoters = viewer.isAdmin;
+    const audienceCount = audience.length;
     const options: PollOptionDto[] = poll.options.map((option) => ({
       id: option.id,
       label: option.label,
@@ -347,6 +478,28 @@ export class PollService {
       }
     }
 
+    const isCalendar = poll.kind === 'LEAVE_CALENDAR';
+    const leaveAnswers = new Map<string, PollLeaveAnswerDto>();
+    for (const request of poll.leaveRequests) {
+      const answer = leaveAnswers.get(request.personId) ?? {
+        personId: request.personId,
+        name: formatPersonName(request.person),
+        requests: [],
+      };
+      answer.requests.push({
+        id: request.id,
+        startDate: workDateToDayKey(request.startDate),
+        endDate: workDateToDayKey(request.endDate),
+        dayCount: countInclusiveLeaveDays(request.startDate, request.endDate),
+        status: request.status,
+      });
+      leaveAnswers.set(request.personId, answer);
+    }
+
+    const hasAnswered = isCalendar
+      ? viewer.personId !== null && leaveAnswers.has(viewer.personId)
+      : myOptionIds.length > 0;
+
     const createdByPerson = poll.createdBy?.person;
 
     return {
@@ -358,13 +511,28 @@ export class PollService {
       closesOn: poll.closesAt ? workDateToDayKey(poll.closesAt) : null,
       publishedAt: poll.publishedAt ? poll.publishedAt.toISOString() : null,
       createdAt: poll.createdAt.toISOString(),
-      createdByName: createdByPerson
-        ? formatPersonName(createdByPerson)
-        : null,
+      createdByName: createdByPerson ? formatPersonName(createdByPerson) : null,
       options,
-      answerCount: answeredUserIds.size,
+      answerCount: isCalendar ? leaveAnswers.size : answeredUserIds.size,
       audienceCount,
       myOptionIds,
+      hasAnswered,
+      kind: poll.kind,
+      calendarStartsOn: poll.calendarStartsOn ? workDateToDayKey(poll.calendarStartsOn) : null,
+      calendarEndsOn: poll.calendarEndsOn ? workDateToDayKey(poll.calendarEndsOn) : null,
+      showLeaveBalance: poll.showLeaveBalance,
+      showPublicHolidays: poll.showPublicHolidays,
+      ...(isCalendar && viewer.isAdmin
+        ? {
+            leaveAnswers: [...leaveAnswers.values()].sort((a, b) =>
+              a.name.localeCompare(b.name, 'ro'),
+            ),
+            notAnsweredNames: audience
+              .filter((member) => !leaveAnswers.has(member.personId))
+              .map((member) => member.name)
+              .sort((a, b) => a.localeCompare(b, 'ro')),
+          }
+        : {}),
     };
   }
 }

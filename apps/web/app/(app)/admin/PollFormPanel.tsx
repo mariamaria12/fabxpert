@@ -10,9 +10,11 @@ import {
   POLL_OPTION_MAX_LENGTH,
   POLL_TITLE_MAX_LENGTH,
   type PollDto,
+  type PollKind,
   type UpdatePollInput,
 } from '@fabxpert/shared';
 import { useEffect, useState, type FormEvent } from 'react';
+import { PollPreviewModal } from './PollPreviewModal';
 import { pollErrorMessage } from './pollErrors';
 import { DateField } from '@/components/DateField';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
@@ -22,28 +24,69 @@ import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 
 interface PollFormValues {
+  kind: PollKind;
   title: string;
   description: string;
   options: string[];
   allowMultiple: boolean;
   closesOn: string;
+  calendarStartsOn: string;
+  calendarEndsOn: string;
+  showLeaveBalance: boolean;
+  showPublicHolidays: boolean;
 }
 
 const EMPTY_FORM: PollFormValues = {
+  kind: 'CHOICE',
   title: '',
   description: '',
   options: ['', ''],
   allowMultiple: false,
   closesOn: '',
+  calendarStartsOn: '',
+  calendarEndsOn: '',
+  showLeaveBalance: true,
+  showPublicHolidays: true,
 };
 
 function pollToFormValues(poll: PollDto): PollFormValues {
   return {
+    kind: poll.kind,
     title: poll.title,
     description: poll.description ?? '',
-    options: poll.options.map((option) => option.label),
+    options:
+      poll.kind === 'CHOICE' ? poll.options.map((option) => option.label) : EMPTY_FORM.options,
     allowMultiple: poll.allowMultiple,
     closesOn: poll.closesOn ?? '',
+    calendarStartsOn: poll.calendarStartsOn ?? '',
+    calendarEndsOn: poll.calendarEndsOn ?? '',
+    showLeaveBalance: poll.showLeaveBalance,
+    showPublicHolidays: poll.showPublicHolidays,
+  };
+}
+
+/** The form as the employee would get it, for the preview. Nothing here is saved. */
+function formValuesToPreviewPoll(values: PollFormValues, poll: PollDto | null): PollDto {
+  return {
+    id: poll?.id ?? 'preview',
+    kind: values.kind,
+    title: values.title.trim() || 'Calendar sărbători',
+    description: values.description.trim() || null,
+    allowMultiple: false,
+    status: 'OPEN',
+    closesOn: values.closesOn || null,
+    publishedAt: null,
+    createdAt: new Date().toISOString(),
+    createdByName: null,
+    options: [],
+    answerCount: 0,
+    audienceCount: 0,
+    myOptionIds: [],
+    hasAnswered: false,
+    calendarStartsOn: values.calendarStartsOn,
+    calendarEndsOn: values.calendarEndsOn,
+    showLeaveBalance: values.showLeaveBalance,
+    showPublicHolidays: values.showPublicHolidays,
   };
 }
 
@@ -60,11 +103,18 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
   const [values, setValues] = useState<PollFormValues>(EMPTY_FORM);
   const [titleError, setTitleError] = useState<string | undefined>();
   const [optionsError, setOptionsError] = useState<string | undefined>();
+  const [calendarError, setCalendarError] = useState<string | undefined>();
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   /** Options stay frozen once people can answer — the API refuses to move them. */
   const optionsLocked = mode === 'edit' && poll !== null && poll.status !== 'DRAFT';
+  const isCalendar = values.kind === 'LEAVE_CALENDAR';
+  const hasCalendarWindow =
+    values.calendarStartsOn !== '' &&
+    values.calendarEndsOn !== '' &&
+    values.calendarEndsOn >= values.calendarStartsOn;
 
   useEffect(() => {
     if (!open) {
@@ -73,6 +123,8 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
 
     setTitleError(undefined);
     setOptionsError(undefined);
+    setCalendarError(undefined);
+    setPreviewOpen(false);
     setFormError(null);
     setIsSubmitting(false);
     setValues(mode === 'edit' && poll ? pollToFormValues(poll) : EMPTY_FORM);
@@ -100,7 +152,10 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
     setValues((current) =>
       current.options.length <= POLL_MIN_OPTIONS
         ? current
-        : { ...current, options: current.options.filter((_option, position) => position !== index) },
+        : {
+            ...current,
+            options: current.options.filter((_option, position) => position !== index),
+          },
     );
     setOptionsError(undefined);
   }
@@ -125,13 +180,26 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
 
     setTitleError(undefined);
     setOptionsError(undefined);
+    setCalendarError(undefined);
     setFormError(null);
 
     const payload = {
+      kind: values.kind,
       title: values.title,
       ...(values.description.trim() ? { description: values.description } : {}),
-      options: values.options.map((option) => option.trim()).filter((option) => option.length > 0),
-      allowMultiple: values.allowMultiple,
+      ...(isCalendar
+        ? {
+            ...(values.calendarStartsOn ? { calendarStartsOn: values.calendarStartsOn } : {}),
+            ...(values.calendarEndsOn ? { calendarEndsOn: values.calendarEndsOn } : {}),
+            showLeaveBalance: values.showLeaveBalance,
+            showPublicHolidays: values.showPublicHolidays,
+          }
+        : {
+            options: values.options
+              .map((option) => option.trim())
+              .filter((option) => option.length > 0),
+            allowMultiple: values.allowMultiple,
+          }),
       ...(values.closesOn ? { closesOn: values.closesOn } : { closesOn: null }),
     };
 
@@ -139,11 +207,20 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
       if (fieldErrors.title?.[0]) {
-        setTitleError('Întrebarea este obligatorie.');
+        setTitleError(isCalendar ? 'Titlul este obligatoriu.' : 'Întrebarea este obligatorie.');
+      }
+      if (fieldErrors.calendarStartsOn?.[0] || fieldErrors.calendarEndsOn?.[0]) {
+        setCalendarError(
+          !values.calendarStartsOn || !values.calendarEndsOn
+            ? 'Alege prima și ultima zi din calendar.'
+            : values.calendarEndsOn < values.calendarStartsOn
+              ? 'Ultima zi trebuie să fie după prima.'
+              : 'Calendarul poate acoperi cel mult un an.',
+        );
       }
       if (fieldErrors.options?.[0]) {
         setOptionsError(
-          payload.options.length < POLL_MIN_OPTIONS
+          values.options.filter((option) => option.trim()).length < POLL_MIN_OPTIONS
             ? `Sondajul are nevoie de cel puțin ${POLL_MIN_OPTIONS} opțiuni.`
             : 'Opțiunile trebuie să fie diferite între ele.',
         );
@@ -158,9 +235,17 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
         title: parsed.data.title,
         description: parsed.data.description ?? '',
         closesOn: parsed.data.closesOn ?? null,
-        ...(optionsLocked
-          ? {}
-          : { options: parsed.data.options, allowMultiple: parsed.data.allowMultiple }),
+        ...(optionsLocked ? {} : { kind: parsed.data.kind }),
+        ...(isCalendar
+          ? {
+              calendarStartsOn: parsed.data.calendarStartsOn,
+              calendarEndsOn: parsed.data.calendarEndsOn,
+              showLeaveBalance: parsed.data.showLeaveBalance,
+              showPublicHolidays: parsed.data.showPublicHolidays,
+            }
+          : optionsLocked
+            ? {}
+            : { options: parsed.data.options, allowMultiple: parsed.data.allowMultiple }),
       };
 
       const saved =
@@ -184,6 +269,18 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
 
   const footer = (
     <div className="flex gap-2">
+      {isCalendar && (
+        <button
+          type="button"
+          disabled={isSubmitting || !hasCalendarWindow}
+          title={hasCalendarWindow ? undefined : 'Alege întâi intervalul calendarului'}
+          onClick={() => setPreviewOpen(true)}
+          className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2.5 text-sm text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <i className="ti ti-device-mobile text-base" aria-hidden="true" />
+          Previzualizare
+        </button>
+      )}
       <button
         type="submit"
         form="poll-form"
@@ -217,10 +314,57 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
         onSubmit={(event) => void handleSubmit(event)}
         className="flex flex-col gap-4"
       >
+        <div>
+          <span className={FORM_LABEL_CLASS}>Tip răspuns</span>
+          <div
+            role="radiogroup"
+            aria-label="Tip răspuns"
+            className="grid grid-cols-2 gap-1 rounded-md border border-border p-1"
+          >
+            {(
+              [
+                { kind: 'CHOICE', label: 'Opțiuni', icon: 'ti-list-check' },
+                { kind: 'LEAVE_CALENDAR', label: 'Calendar', icon: 'ti-calendar' },
+              ] as const
+            ).map((option) => {
+              const checked = values.kind === option.kind;
+              return (
+                <button
+                  key={option.kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  disabled={isSubmitting || optionsLocked}
+                  onClick={() => {
+                    setValues((current) => ({ ...current, kind: option.kind }));
+                    setOptionsError(undefined);
+                    setCalendarError(undefined);
+                    setFormError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-2 rounded px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed ${
+                    checked
+                      ? 'bg-accent/10 font-medium text-accent'
+                      : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary disabled:opacity-50'
+                  }`}
+                >
+                  <i className={`ti ${option.icon} text-base`} aria-hidden="true" />
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          {isCalendar && (
+            <p className="mt-1 text-xs text-text-muted">
+              Angajatul alege zilele de concediu pe un calendar; zilele alese devin cereri de
+              concediu de odihnă, în așteptarea aprobării.
+            </p>
+          )}
+        </div>
+
         <TextField
           id="poll-title"
-          label="Întrebare"
-          placeholder="Ex.: Schimbare oră începere lucru"
+          label={isCalendar ? 'Titlu' : 'Întrebare'}
+          placeholder={isCalendar ? 'Ex.: Calendar sărbători' : 'Ex.: Schimbare oră începere lucru'}
           value={values.title}
           error={titleError}
           disabled={isSubmitting}
@@ -250,103 +394,185 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
           />
         </div>
 
-        <div>
-          <span className={FORM_LABEL_CLASS}>
-            Opțiuni<span className="text-danger"> *</span>
-          </span>
+        {isCalendar ? (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <DateField
+                id="poll-calendar-start"
+                label="Prima zi"
+                required
+                value={values.calendarStartsOn}
+                disabled={isSubmitting}
+                onChange={(isoValue) => {
+                  setValues((current) => ({ ...current, calendarStartsOn: isoValue }));
+                  setCalendarError(undefined);
+                }}
+              />
+              <DateField
+                id="poll-calendar-end"
+                label="Ultima zi"
+                required
+                value={values.calendarEndsOn}
+                disabled={isSubmitting}
+                onChange={(isoValue) => {
+                  setValues((current) => ({ ...current, calendarEndsOn: isoValue }));
+                  setCalendarError(undefined);
+                }}
+              />
+            </div>
+            {calendarError && (
+              <p role="alert" className="-mt-1 text-xs text-danger">
+                {calendarError}
+              </p>
+            )}
 
-          {optionsLocked && (
-            <p className="mb-2 text-xs text-text-muted">
-              Sondajul e publicat — opțiunile rămân fixe ca să nu se piardă răspunsurile.
-            </p>
-          )}
-
-          <div className="flex flex-col gap-2">
-            {values.options.map((option, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={option}
-                  disabled={isSubmitting || optionsLocked}
-                  maxLength={POLL_OPTION_MAX_LENGTH}
-                  placeholder={`Opțiunea ${index + 1}`}
-                  aria-label={`Opțiunea ${index + 1}`}
-                  onChange={(event) => updateOption(index, event.target.value)}
-                  className={FORM_FIELD_CLASS}
-                />
-                <div className="flex shrink-0 items-center">
-                  <button
-                    type="button"
-                    aria-label={`Mută opțiunea ${index + 1} mai sus`}
-                    disabled={isSubmitting || optionsLocked || index === 0}
-                    onClick={() => moveOption(index, -1)}
-                    className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <i className="ti ti-chevron-up text-base" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Mută opțiunea ${index + 1} mai jos`}
-                    disabled={
-                      isSubmitting || optionsLocked || index === values.options.length - 1
+            <div>
+              <span className={FORM_LABEL_CLASS}>Informații afișate</span>
+              <div className="flex flex-col gap-2">
+                <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
+                  <input
+                    type="checkbox"
+                    checked={values.showLeaveBalance}
+                    disabled={isSubmitting}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        showLeaveBalance: event.target.checked,
+                      }))
                     }
-                    onClick={() => moveOption(index, 1)}
-                    className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <i className="ti ti-chevron-down text-base" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Șterge opțiunea ${index + 1}`}
-                    disabled={
-                      isSubmitting || optionsLocked || values.options.length <= POLL_MIN_OPTIONS
+                    className="mt-0.5 size-4 rounded border-border accent-accent"
+                  />
+                  <span>
+                    Zile de concediu disponibile
+                    <span className="mt-0.5 block text-xs text-text-muted">
+                      Soldul fiecărui angajat și câte îi rămân după ce alege.
+                    </span>
+                  </span>
+                </label>
+                <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
+                  <input
+                    type="checkbox"
+                    checked={values.showPublicHolidays}
+                    disabled={isSubmitting}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        showPublicHolidays: event.target.checked,
+                      }))
                     }
-                    onClick={() => removeOption(index)}
-                    className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <i className="ti ti-trash text-base" aria-hidden="true" />
-                  </button>
-                </div>
+                    className="mt-0.5 size-4 rounded border-border accent-accent"
+                  />
+                  <span>
+                    Zile libere legale
+                    <span className="mt-0.5 block text-xs text-text-muted">
+                      Sărbătorile legale apar colorate cu roșu.
+                    </span>
+                  </span>
+                </label>
               </div>
-            ))}
+            </div>
           </div>
+        ) : (
+          <>
+            <div>
+              <span className={FORM_LABEL_CLASS}>
+                Opțiuni<span className="text-danger"> *</span>
+              </span>
 
-          {!optionsLocked && values.options.length < POLL_MAX_OPTIONS && (
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={addOption}
-              className="mt-2 inline-flex items-center gap-2 text-sm text-accent transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <i className="ti ti-plus text-base" aria-hidden="true" />
-              Adaugă opțiune
-            </button>
-          )}
+              {optionsLocked && (
+                <p className="mb-2 text-xs text-text-muted">
+                  Sondajul e publicat — opțiunile rămân fixe ca să nu se piardă răspunsurile.
+                </p>
+              )}
 
-          {optionsError && (
-            <p role="alert" className="mt-1 text-xs text-danger">
-              {optionsError}
-            </p>
-          )}
-        </div>
+              <div className="flex flex-col gap-2">
+                {values.options.map((option, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={option}
+                      disabled={isSubmitting || optionsLocked}
+                      maxLength={POLL_OPTION_MAX_LENGTH}
+                      placeholder={`Opțiunea ${index + 1}`}
+                      aria-label={`Opțiunea ${index + 1}`}
+                      onChange={(event) => updateOption(index, event.target.value)}
+                      className={FORM_FIELD_CLASS}
+                    />
+                    <div className="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        aria-label={`Mută opțiunea ${index + 1} mai sus`}
+                        disabled={isSubmitting || optionsLocked || index === 0}
+                        onClick={() => moveOption(index, -1)}
+                        className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <i className="ti ti-chevron-up text-base" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Mută opțiunea ${index + 1} mai jos`}
+                        disabled={
+                          isSubmitting || optionsLocked || index === values.options.length - 1
+                        }
+                        onClick={() => moveOption(index, 1)}
+                        className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <i className="ti ti-chevron-down text-base" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Șterge opțiunea ${index + 1}`}
+                        disabled={
+                          isSubmitting || optionsLocked || values.options.length <= POLL_MIN_OPTIONS
+                        }
+                        onClick={() => removeOption(index)}
+                        className="rounded p-1.5 text-text-muted transition-colors hover:bg-surface-raised hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <i className="ti ti-trash text-base" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-        <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={values.allowMultiple}
-            disabled={isSubmitting || optionsLocked}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, allowMultiple: event.target.checked }))
-            }
-            className="mt-0.5 size-4 rounded border-border accent-accent"
-          />
-          <span>
-            Permite mai multe răspunsuri
-            <span className="mt-0.5 block text-xs text-text-muted">
-              Fiecare poate bifa mai multe opțiuni, nu doar una.
-            </span>
-          </span>
-        </label>
+              {!optionsLocked && values.options.length < POLL_MAX_OPTIONS && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={addOption}
+                  className="mt-2 inline-flex items-center gap-2 text-sm text-accent transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <i className="ti ti-plus text-base" aria-hidden="true" />
+                  Adaugă opțiune
+                </button>
+              )}
+
+              {optionsError && (
+                <p role="alert" className="mt-1 text-xs text-danger">
+                  {optionsError}
+                </p>
+              )}
+            </div>
+
+            <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={values.allowMultiple}
+                disabled={isSubmitting || optionsLocked}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, allowMultiple: event.target.checked }))
+                }
+                className="mt-0.5 size-4 rounded border-border accent-accent"
+              />
+              <span>
+                Permite mai multe răspunsuri
+                <span className="mt-0.5 block text-xs text-text-muted">
+                  Fiecare poate bifa mai multe opțiuni, nu doar una.
+                </span>
+              </span>
+            </label>
+          </>
+        )}
 
         <DateField
           id="poll-closes-on"
@@ -362,6 +588,13 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
           </p>
         )}
       </form>
+
+      {previewOpen && hasCalendarWindow && (
+        <PollPreviewModal
+          poll={formValuesToPreviewPoll(values, poll)}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </SlideOverPanel>
   );
 }

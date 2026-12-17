@@ -2405,3 +2405,425 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---- Polls (mirrors mobile index.css) --------------------------------- */
+
+/* Poll shown on app open, until the user answers it */
+.poll-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--color-bg);
+}
+
+.poll-sheet {
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px 20px 28px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: var(--color-surface);
+}
+
+.poll-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.poll-title {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+
+.poll-description {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.poll-meta {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poll-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.poll-option.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.poll-option:disabled {
+  opacity: 0.6;
+}
+
+.poll-error {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--color-danger-text);
+}
+
+.poll-submit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.poll-submit:disabled {
+  opacity: 0.5;
+}
+
+.poll-results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poll-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.poll-result-label {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.poll-result-label.is-mine {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.poll-result-count {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.poll-result-bar {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+}
+
+.poll-result-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+/* Leave calendar poll: pick days off on a calendar */
+.leave-cal-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+}
+
+.leave-cal-balance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.leave-cal-balance-label {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.leave-cal-balance-value {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-cal-left {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.leave-cal-left.is-over {
+  font-weight: 500;
+  color: var(--color-danger-text);
+}
+
+.leave-cal-over {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-danger-text);
+}
+
+.leave-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.leave-cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.leave-cal-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.leave-cal-swatch.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.leave-cal-swatch.is-holiday {
+  border-color: var(--color-danger-border);
+  background: var(--color-toast-error-bg);
+}
+
+.leave-cal-swatch.is-approved {
+  border-color: var(--color-success-border);
+  background: var(--color-success-tint);
+}
+
+.leave-cal-swatch.is-taken {
+  border-style: dashed;
+  background: var(--color-surface-sunken);
+}
+
+.leave-cal-month {
+  margin-top: 18px;
+}
+
+.leave-cal-month-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  text-transform: capitalize;
+}
+
+.leave-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.leave-cal-weekday {
+  padding-bottom: 2px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.leave-cal-pad {
+  aspect-ratio: 1;
+}
+
+.leave-cal-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.leave-cal-day:disabled {
+  cursor: default;
+}
+
+.leave-cal-day.is-off {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.leave-cal-day.is-holiday {
+  border-color: var(--color-danger-border);
+  background: var(--color-toast-error-bg);
+  color: var(--color-danger-text);
+  font-weight: 500;
+}
+
+.leave-cal-day.is-taken {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+
+.leave-cal-day.is-approved {
+  border-color: var(--color-success-border);
+  background: var(--color-success-tint);
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.leave-cal-day.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 500;
+}
+
+.leave-cal-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--color-accent-border);
+}
+
+.leave-cal-day.is-outside {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.35;
+}
+
+.leave-cal-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leave-cal-run {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-accent-tint);
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.leave-cal-run-count {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-accent);
+}
+
+.poll-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.poll-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px 0 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.poll-close:active {
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+}
+
+/* The poll covers the phone screen, not the admin page behind the preview. */
+.imp-phone-frame .poll-layer {
+  position: absolute;
+}
+
+/* ---- Poll preview (admin only, no mobile twin) -------------------------- */
+
+.imp-preview-person {
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.imp-preview-empty {
+  padding: 32px 20px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--color-text-muted);
+}

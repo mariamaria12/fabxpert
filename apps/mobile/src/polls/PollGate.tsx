@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { PollScreen } from './PollScreen';
-import { isUnanswered, usePollsContext } from './PollsContext';
+import { blocksAppOnOpen, usePollsContext } from './PollsContext';
 import { useNotificationsContext } from '../notifications/NotificationsContext';
 
 /**
- * Puts unanswered polls in front of the app on open, one at a time. Once the
+ * Puts unanswered choice polls in front of the app on open, one at a time. Once the
  * last one is answered the normal flow shows through — the home banner keeps
  * the poll reachable until it closes.
  */
 export function PollGate({ children }: { children: ReactNode }) {
   const { polls, replacePoll } = usePollsContext();
   const { dismissForPoll } = useNotificationsContext();
-  const poll = polls.find(isUnanswered);
+  const poll = polls.find(blocksAppOnOpen);
 
   if (!poll) {
     return <>{children}</>;

@@ -67,6 +67,11 @@ enum PollStatus {
   CLOSED // No longer accepting answers; results stay readable
 }
 
+enum PollKind {
+  CHOICE // Pick from the listed options
+  LEAVE_CALENDAR // Pick leave days on a calendar; each pick becomes a pending leave request
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -415,7 +420,12 @@ model LeaveRequest {
   reviewedByUserId String?
   reviewedBy       User?   @relation(fields: [reviewedByUserId], references: [id])
 
+  /// Set when the request was made by answering a leave calendar poll.
+  pollId String?
+  poll   Poll?   @relation(fields: [pollId], references: [id])
+
   @@index([deletedAt, status, startDate, endDate])
+  @@index([pollId, personId])
   @@index([personId, type, status, startDate])
   @@map("leave_requests")
 }
@@ -682,18 +692,25 @@ model PushSubscription {
 // ---------------------------------------------------------------------------
 
 model Poll {
-  id            String     @id @default(uuid())
-  title         String
-  description   String?
+  id                 String     @id @default(uuid())
+  title              String
+  description        String?
+  kind               PollKind   @default(CHOICE)
   /// Voters may pick more than one option.
-  allowMultiple Boolean    @default(false)
-  status        PollStatus @default(DRAFT)
+  allowMultiple      Boolean    @default(false)
+  /// LEAVE_CALENDAR only: the days employees can pick from, both inclusive.
+  calendarStartsOn   DateTime?
+  calendarEndsOn     DateTime?
+  /// LEAVE_CALENDAR only: what the calendar shows next to the days.
+  showLeaveBalance   Boolean    @default(true)
+  showPublicHolidays Boolean    @default(true)
+  status             PollStatus @default(DRAFT)
   /// Answers stop being accepted at this moment; null means "until closed by hand".
-  closesAt      DateTime?
-  publishedAt   DateTime?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-  deletedAt     DateTime?
+  closesAt           DateTime?
+  publishedAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  deletedAt          DateTime?
 
   createdByUserId String
   createdBy       User   @relation("PollAuthor", fields: [createdByUserId], references: [id])
@@ -701,6 +718,7 @@ model Poll {
   options       PollOption[]
   votes         PollVote[]
   notifications Notification[]
+  leaveRequests LeaveRequest[]
 
   @@index([deletedAt, status, publishedAt])
   @@map("polls")
@@ -829,7 +847,7 @@ model ProjectUntrackedActivity {
   createdAt DateTime @default(now())
 
   projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   activityId String
   activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
