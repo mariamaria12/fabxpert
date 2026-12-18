@@ -121,8 +121,11 @@ describe('Operational reports (e2e)', () => {
 
       expect(totals.workedMinutes).toBe(180);
       expect(totals.estimatedMinutes).toBe(240);
-      // 240 estimated over 180 worked — under budget.
-      expect(totals.efficiencyPct).toBe(133);
+      // 240 estimated over 180 worked would read as under budget, but the
+      // project is still in production: the estimate is for the final
+      // comparison only, so there is no efficiency yet.
+      expect(project.status).not.toBe('FINALIZAT');
+      expect(totals.efficiencyPct).toBeNull();
       // 3 h over 2 t.
       expect(totals.hoursPerTon).toBe(1.5);
       expect(totals.peopleCount).toBe(2);

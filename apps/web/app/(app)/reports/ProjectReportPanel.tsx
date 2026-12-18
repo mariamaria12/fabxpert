@@ -403,27 +403,40 @@ export function ProjectReportPanel({ projectId, onClose, onLoaded }: ProjectRepo
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
 
+  // A project closed or swapped while its fișa was loading must not land
+  // under the next one.
+  const loadSeqRef = useRef(0);
   const loadReport = useCallback(async (id: string) => {
     setLoading(true);
     setError(null);
     // Drop the previous project's figures: the panel keeps its title and its
     // numbers on screen while loading, and they would belong to another job.
     setReport(null);
+    const seq = ++loadSeqRef.current;
     try {
       const loaded = await getProjectReport(id);
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setReport(loaded);
       onLoadedRef.current?.(loaded);
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!projectId) {
+      loadSeqRef.current += 1;
       setReport(null);
       setError(null);
+      setLoading(false);
       return;
     }
     void loadReport(projectId);

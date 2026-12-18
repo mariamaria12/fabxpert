@@ -9,6 +9,7 @@ import type { ProjectStatus } from '@fabxpert/shared/dto/project.dto';
 import type { ProjectAssemblyProgressIndex } from '../timesheet/timesheet-project-summary.util';
 import { tracksAssembliesOnProjectSql } from '../assembly/project-untracked-activities.util';
 import { formatPersonName } from '@fabxpert/shared/personName';
+import { isProjectCompletedStatus } from '@fabxpert/shared/projectStatus';
 
 const NO_ACTIVITY_LABEL = 'Fără activitate';
 
@@ -259,8 +260,10 @@ export function shapeProjectReport(
     totals: {
       workedMinutes,
       estimatedMinutes,
+      // The estimate is only for the comparison at the end: on a project still
+      // in the shop the ratio would read as "under budget" for work not done yet.
       efficiencyPct:
-        estimatedMinutes !== null && workedMinutes > 0
+        isProjectCompletedStatus(project.status) && estimatedMinutes !== null && workedMinutes > 0
           ? Math.round((estimatedMinutes / workedMinutes) * 100)
           : null,
       hoursPerTon: hoursPerTon(workedMinutes, weightKg),

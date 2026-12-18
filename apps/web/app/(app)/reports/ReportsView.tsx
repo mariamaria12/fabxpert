@@ -8,7 +8,7 @@ import {
 } from '@fabxpert/shared';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { ActiveProjectsView } from './ActiveProjectsView';
@@ -60,16 +60,26 @@ function ProductivityTab({
 
   const periodReady = isReportPeriodReady(period);
 
+  const loadSeqRef = useRef(0);
   const loadReport = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // Past months come back from the server's cache, so an older request for
+    // the current month can land after a newer one; only the latest counts.
+    const seq = ++loadSeqRef.current;
     try {
       const response = await getProductivityReport(period);
-      setReport(response);
+      if (seq === loadSeqRef.current) {
+        setReport(response);
+      }
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [period]);
 

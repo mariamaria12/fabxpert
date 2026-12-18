@@ -1,7 +1,7 @@
 'use client';
 
 import { getActivityNorms, type ActivityNormsResponse } from '@fabxpert/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { filterChipClassName } from '@/components/filterChipStyles';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { EmptyHint, SectionCard } from './ReportSection';
@@ -136,15 +136,25 @@ export function ActivityNormsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadSeqRef = useRef(0);
   const loadReport = useCallback(async (selectedMonths: number) => {
     setLoading(true);
     setError(null);
+    // Switching 6 → 24 months quickly must not leave the 6-month answer on screen.
+    const seq = ++loadSeqRef.current;
     try {
-      setReport(await getActivityNorms(selectedMonths));
+      const response = await getActivityNorms(selectedMonths);
+      if (seq === loadSeqRef.current) {
+        setReport(response);
+      }
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

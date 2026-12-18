@@ -13,7 +13,6 @@ import { formatHours } from './reportsFormat';
 import { paletteColor, TOKEN, tint } from './reportColors';
 
 const MAX_PROJECT_CARDS = 12;
-const MAX_CLIENT_BARS = 6;
 
 // --- Ore lucrate vs. estimate — compact cards, two parallel bars ------------
 
@@ -231,7 +230,9 @@ function LegendRow({ color, label, value }: { color: string; label: string; valu
 // --- Ore pe client — compact mini-bars --------------------------------------
 
 function ClientBars({ rows }: { rows: ClientHoursRow[] }) {
-  const shown = rows.slice(0, MAX_CLIENT_BARS);
+  // The API keeps the top clients and folds the rest into "Alte companii", so
+  // every row is shown and the bars add up to the hours worked.
+  const shown = rows;
   const scale = shown.reduce((max, row) => Math.max(max, row.workedMinutes), 0);
 
   return (
@@ -340,7 +341,7 @@ export default function ReportCharts({
         <SectionCard title="La termen vs. întârziate">
           <CompactDonut data={report.onTime} />
         </SectionCard>
-        <SectionCard title="Ore pe client" hint={`Top ${Math.min(report.byClient.length, MAX_CLIENT_BARS)}`}>
+        <SectionCard title="Ore pe client" hint={`Top ${report.byClient.filter((row) => row.companyId !== null).length}`}>
           {report.byClient.length === 0 ? (
             <EmptyHint>Fără ore în interval.</EmptyHint>
           ) : (

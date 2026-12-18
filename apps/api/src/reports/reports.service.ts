@@ -80,7 +80,9 @@ export class ReportsService {
     if (cacheable) {
       const hit = this.cache.get(cacheKey);
       if (hit && hit.expiresAt > Date.now()) {
-        return hit.value;
+        // The key is the days alone, so "last month" and a custom range over
+        // the same days share an entry; the answer names the period asked for.
+        return { ...hit.value, period: resolved.period };
       }
     }
 

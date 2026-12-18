@@ -8,7 +8,7 @@ Sections: 1 Foundation and security · 2 Timesheets · 3 Overtime and leave ·
 4 Projects, assemblies, panou · 5 Reports and accounting document ·
 6 Mobile + impersonation · 7 Everything else.
 
-Reviewed so far: 1, 2, 3 and 4. Sections 5–7 have not been read yet — see
+Reviewed so far: 1 to 5. Sections 6 and 7 have not been read yet — see
 "Sections still to review" at the end.
 
 ## Section 1 — Foundation and security (reviewed 4 Oct 2026)
@@ -305,6 +305,52 @@ exists", for a project that is not in any list.
 - Anything typed in the project form while the full project is still loading
   is overwritten when it arrives (saving is blocked meanwhile, typing is not).
 
+## Section 5 — Reports (reviewed 18 Dec 2026)
+
+Already fixed in that pass: the productivity tab, the norms and the fișa
+showing an older response (a fișa could land under the next project), the
+project search on the productivity cards seeing only the API's top 15, the
+client bars dropping the rest of the clients so they never added up, a cached
+answer naming the wrong period in the heading, and "Eficiență" on the fișa of
+a project still in production.
+
+### 🟡 "Proiecte active" stands on the estimate
+
+`reports-active.util.ts`: `hoursPct = worked / estimated`, and `gapPct =
+hoursPct − physicalPct` drives the red chip and the whole order of the tab
+(largest gap first). The report was written on 10 Sep; the rule that the
+estimate is only for the final comparison came on 24 Sep. A project estimated
+at 400 h with 300 h logged and 40 % built goes to the top in red; if the real
+cost is 800 h it is on track.
+
+- Decide: keep it as the one place the estimate is used mid-project, or give
+  the hours side a real base — the norms (h/t × tonnes done per step, from
+  delivered projects) or the calibrated progress.
+
+### 🟢 Smaller ones
+
+- The norms count every delivered project with hours, including those pontaged
+  only for accounting (under 5 h/t), which the progress calibration leaves out
+  as outliers; they pull the pooled and median norms down.
+- Norms and calibration take a list's weight as the project's tonnage even
+  when some lines have no weight per piece, so missing weights inflate h/t.
+- "Pentru X t" in the norms does not add up to the Total row: each activity is
+  divided by the tonnage of the projects that had it, the total by all of it.
+  Deliberate, so the column wants a label or a note, not new maths.
+- Step progress in the reports and the pontaj summary
+  (`buildProjectSummaryAssemblyDoneQuery`) does not cap a line at its
+  quantity, unlike project progress, so one over-reported line can make up for
+  pieces missing on others.
+- On time vs late and the month a project falls in are read from
+  `completedAt` in server-local days: in production (UTC) a project finished
+  between 00:00 and 02:00/03:00 Romanian time counts for the day before. Part
+  of the timezone change below.
+- "Ore pe activitate" says "Top 9" when the API adds "Alte activități";
+  `formatTons` shows "—" for 0 kg and "0,0 t" under 50 kg; an estimate of 0 h
+  reads "X din 0h" next to an empty bar.
+- Weekend hours: the reports count project hours, not pay, so they stay
+  together; nothing to split as overtime does.
+
 ## Tests that fail for reasons of their own (seen 4 Oct 2026)
 
 Found on a full `test:e2e` run; none of them is in code touched by the review.
@@ -321,27 +367,10 @@ Found on a full `test:e2e` run; none of them is in code touched by the review.
 
 ## Sections still to review
 
-Paused on 4 Oct 2026 after section 3; section 4 done on 18 Dec 2026. Same method as before: the API side read
+Paused on 4 Oct 2026 after section 3; sections 4 and 5 done on 18 Dec 2026. Same method as before: the API side read
 in full, the web side by a second reader with its findings re-checked in code,
 then fixes for what is local and an entry here for what needs a decision. Line
 counts are from that day.
-
-### Section 5 — Reports (about 3,650 lines)
-
-- API: `apps/api/src/reports` (about 1,500).
-- Web: `apps/web/app/(app)/reports` (about 2,200).
-- Shared: `reportPeriod.ts`, `period.ts`, `periodDisplay.ts`.
-
-Worth looking at first:
-
-- Period boundaries, and that every report agrees with the Pontaje list for the
-  same period (deleted persons and deleted projects are filtered differently in
-  different queries).
-- Estimated hours against logged hours — estimated hours are for the final
-  comparison only, not a base for calculation.
-- Whether reports should show weekend hours apart, now that overtime does.
-
-The accounting document was reviewed with section 3.
 
 ### Section 6 — Mobile app and impersonation (about 15,500 lines)
 
@@ -386,6 +415,6 @@ Worth looking at first:
 
 - The timezone change described under section 2 (work dates as UTC midnight,
   "today" in `Europe/Bucharest`). It touches timesheets, leave and overtime, so
-  it waits until section 5 has shown what else depends on it. Section 4 added
-  nothing that depends on it: project dates are shown with local getters, which
-  read UTC midnight as the right day in Romania.
+  Sections 4 and 5 add only the `completedAt` day in the reports (see section
+  5); project dates are shown with local getters, which read UTC midnight as
+  the right day in Romania.

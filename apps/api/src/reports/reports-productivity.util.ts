@@ -12,9 +12,13 @@ const NO_ACTIVITY_LABEL = 'Fără activitate';
 const OTHER_CLIENTS_LABEL = 'Alte companii';
 const OTHER_ACTIVITIES_LABEL = 'Alte activități';
 
-/** Kept small so the payload stays light regardless of interval size. */
-export const TOP_PROJECTS = 15;
-export const TOP_CLIENTS = 8;
+/**
+ * Clients and activities are cut here, with the rest folded into one row, so
+ * the bars add up to the hours worked. Projects are not: the screen shows its
+ * top and searches all of them, and a period delivers dozens, not thousands.
+ * TOP_CLIENTS matches the bars the screen has room for.
+ */
+export const TOP_CLIENTS = 6;
 export const TOP_ACTIVITIES = 8;
 
 export type ProjectAggregateRow = {
@@ -210,7 +214,7 @@ export function shapeProductivityReport(
       totalEstimatedMinutes,
       efficiencyPct,
     },
-    projectHours: projectHours.slice(0, TOP_PROJECTS),
+    projectHours,
     onTime: { onTime: onTimeCount, late: lateCount, noDueDate: noDueDateCount },
     byClient: shapeClientRows(clientTotals),
     byActivity: shapeActivityRows(activityRows),
