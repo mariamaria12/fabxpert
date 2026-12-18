@@ -318,7 +318,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
       ) : null}
 
       <main className="timesheet-main">
-        <NotificationBanner />
+        <NotificationBanner pollBannerVisible={step === 'selectProject'} />
 
         {step === 'selectProject' ? <PollBanner /> : null}
 

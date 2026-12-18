@@ -1,5 +1,6 @@
 import type { NotificationDto } from '@fabxpert/shared';
 import { useNotificationsContext } from './NotificationsContext';
+import { usePollsContext } from '../polls/PollsContext';
 
 function BellIcon() {
   return (
@@ -58,17 +59,30 @@ function NotificationCard({ notification, onDismiss }: NotificationCardProps) {
   );
 }
 
-/** Notifications shown in-app until the user closes each one with the × button. */
-export function NotificationBanner() {
-  const { notifications, dismiss } = useNotificationsContext();
+interface NotificationBannerProps {
+  /** True where the poll banner shows too, so a running poll isn't announced twice. */
+  pollBannerVisible?: boolean;
+}
 
-  if (notifications.length === 0) {
+/** Notifications shown in-app until the user closes each one with the × button. */
+export function NotificationBanner({ pollBannerVisible = false }: NotificationBannerProps) {
+  const { notifications, dismiss } = useNotificationsContext();
+  const { polls } = usePollsContext();
+
+  // Only polls that actually loaded are skipped, so offline the notification
+  // still shows instead of the poll vanishing from the screen.
+  const shownPollIds = pollBannerVisible ? new Set(polls.map((poll) => poll.id)) : null;
+  const visible = shownPollIds
+    ? notifications.filter((item) => !item.pollId || !shownPollIds.has(item.pollId))
+    : notifications;
+
+  if (visible.length === 0) {
     return null;
   }
 
   return (
     <div className="notification-banner-stack">
-      {notifications.map((notification) => (
+      {visible.map((notification) => (
         <NotificationCard
           key={notification.id}
           notification={notification}
