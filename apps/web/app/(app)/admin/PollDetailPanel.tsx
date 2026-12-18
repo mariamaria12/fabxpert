@@ -6,14 +6,19 @@ import {
   formatPollAnswerCount,
   formatLeaveDayRange,
   formatPollDeadline,
+  getLeaveRequest,
   getLeaveStatusLabel,
+  getPoll,
   getPollStatusLabel,
   publishPoll,
   reopenPoll,
+  type LeaveRequestDto,
   type PollDto,
 } from '@fabxpert/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { isStalePollError, pollErrorMessage } from './pollErrors';
+import { LeaveReviewPanel } from '../concedii/LeaveReviewPanel';
+import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
 import { useToast } from '@/context/ToastContext';
 
@@ -41,6 +46,38 @@ export function PollDetailPanel({
     null,
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reviewRequest, setReviewRequest] = useState<LeaveRequestDto | null>(null);
+  const [openingRequestId, setOpeningRequestId] = useState<string | null>(null);
+  const openSeqRef = useRef(0);
+
+  /** Opens the request in the same review panel the concedii page uses. */
+  async function handleOpenRequest(requestId: string) {
+    const seq = ++openSeqRef.current;
+    setOpeningRequestId(requestId);
+    try {
+      const request = await getLeaveRequest(requestId);
+      if (seq === openSeqRef.current) {
+        setReviewRequest(request);
+      }
+    } catch (caught) {
+      if (seq === openSeqRef.current) {
+        showToast(apiErrorToastMessage(caught), 'error');
+      }
+    } finally {
+      if (seq === openSeqRef.current) {
+        setOpeningRequestId(null);
+      }
+    }
+  }
+
+  /** The chip's status and the day counts come from the poll, so it is fetched again. */
+  async function handleReviewed() {
+    try {
+      onChanged(await getPoll(poll.id));
+    } catch {
+      onOutOfDate();
+    }
+  }
 
   const isBusy = busyAction !== null;
   const totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
@@ -189,83 +226,101 @@ export function PollDetailPanel({
   );
 
   return (
-    <SlideOverPanel
-      open
-      title="Sondaj"
-      onClose={onClose}
-      disableClose={isBusy}
-      footer={footer}
-      widthClassName="max-w-lg"
-    >
-      <div className="flex flex-col gap-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <PollStatusBadge status={poll.status} />
-            {poll.closesOn && (
-              <span className="text-xs text-text-muted">
-                până pe {formatPollDeadline(poll.closesOn)}
-              </span>
+    <>
+      <SlideOverPanel
+        open
+        title="Sondaj"
+        onClose={onClose}
+        // Escape and the backdrop belong to the review panel while it is open on top.
+        disableClose={isBusy || reviewRequest !== null}
+        footer={footer}
+        widthClassName="max-w-lg"
+      >
+        <div className="flex flex-col gap-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <PollStatusBadge status={poll.status} />
+              {poll.closesOn && (
+                <span className="text-xs text-text-muted">
+                  până pe {formatPollDeadline(poll.closesOn)}
+                </span>
+              )}
+            </div>
+            <h3 className="mt-2 text-base font-medium text-text-primary">{poll.title}</h3>
+            {poll.description && (
+              <p className="mt-1 text-sm text-text-secondary">{poll.description}</p>
+            )}
+            <p className="mt-2 text-xs text-text-muted">
+              {poll.status === 'DRAFT'
+                ? 'Nepublicat — echipa nu îl vede încă.'
+                : `${formatPollAnswerCount(poll.answerCount)} din ${poll.audienceCount} angajați`}
+            </p>
+            {poll.status === 'CLOSED' && (
+              <p className="mt-1 text-xs text-text-muted">
+                Redeschiderea nu trimite o notificare nouă — sondajul reapare în aplicație.
+              </p>
             )}
           </div>
-          <h3 className="mt-2 text-base font-medium text-text-primary">{poll.title}</h3>
-          {poll.description && (
-            <p className="mt-1 text-sm text-text-secondary">{poll.description}</p>
+
+          {poll.kind === 'LEAVE_CALENDAR' && (
+            <LeaveCalendarResults
+              poll={poll}
+              openingRequestId={openingRequestId}
+              onOpenRequest={(requestId) => void handleOpenRequest(requestId)}
+            />
           )}
-          <p className="mt-2 text-xs text-text-muted">
-            {poll.status === 'DRAFT'
-              ? 'Nepublicat — echipa nu îl vede încă.'
-              : `${formatPollAnswerCount(poll.answerCount)} din ${poll.audienceCount} angajați`}
-          </p>
-          {poll.status === 'CLOSED' && (
-            <p className="mt-1 text-xs text-text-muted">
-              Redeschiderea nu trimite o notificare nouă — sondajul reapare în aplicație.
-            </p>
+
+          <div className="flex flex-col gap-3">
+            {poll.options.map((option) => {
+              const share = totalVotes > 0 ? Math.round((option.voteCount / totalVotes) * 100) : 0;
+              return (
+                <div key={option.id} className="rounded-md border border-border-subtle p-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm text-text-primary">{option.label}</span>
+                    <span className="shrink-0 text-xs text-text-muted">
+                      {option.voteCount} · {share}%
+                    </span>
+                  </div>
+
+                  <div
+                    className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-raised"
+                    role="presentation"
+                  >
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+                  </div>
+
+                  {option.voters && option.voters.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {option.voters.map((voter) => (
+                        <li
+                          key={voter.userId}
+                          className="rounded-full bg-surface-raised px-2 py-0.5 text-xs text-text-secondary"
+                        >
+                          {voter.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {poll.createdByName && (
+            <p className="text-xs text-text-muted">Creat de {poll.createdByName}</p>
           )}
         </div>
+      </SlideOverPanel>
 
-        {poll.kind === 'LEAVE_CALENDAR' && <LeaveCalendarResults poll={poll} />}
-
-        <div className="flex flex-col gap-3">
-          {poll.options.map((option) => {
-            const share = totalVotes > 0 ? Math.round((option.voteCount / totalVotes) * 100) : 0;
-            return (
-              <div key={option.id} className="rounded-md border border-border-subtle p-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm text-text-primary">{option.label}</span>
-                  <span className="shrink-0 text-xs text-text-muted">
-                    {option.voteCount} · {share}%
-                  </span>
-                </div>
-
-                <div
-                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-raised"
-                  role="presentation"
-                >
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
-                </div>
-
-                {option.voters && option.voters.length > 0 && (
-                  <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {option.voters.map((voter) => (
-                      <li
-                        key={voter.userId}
-                        className="rounded-full bg-surface-raised px-2 py-0.5 text-xs text-text-secondary"
-                      >
-                        {voter.name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {poll.createdByName && (
-          <p className="text-xs text-text-muted">Creat de {poll.createdByName}</p>
-        )}
-      </div>
-    </SlideOverPanel>
+      {reviewRequest ? (
+        <LeaveReviewPanel
+          open
+          request={reviewRequest}
+          onClose={() => setReviewRequest(null)}
+          onReviewed={() => void handleReviewed()}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -273,7 +328,15 @@ function formatDayCount(count: number): string {
   return count === 1 ? '1 zi' : `${count} zile`;
 }
 
-function LeaveCalendarResults({ poll }: { poll: PollDto }) {
+function LeaveCalendarResults({
+  poll,
+  openingRequestId,
+  onOpenRequest,
+}: {
+  poll: PollDto;
+  openingRequestId: string | null;
+  onOpenRequest: (requestId: string) => void;
+}) {
   const answers = poll.leaveAnswers ?? [];
   const notAnswered = poll.notAnsweredNames ?? [];
 
@@ -310,19 +373,23 @@ function LeaveCalendarResults({ poll }: { poll: PollDto }) {
                   </div>
                   <ul className="mt-2 flex flex-wrap gap-1.5">
                     {answer.requests.map((request) => (
-                      <li
-                        key={request.id}
-                        className={`rounded-full px-2 py-0.5 text-xs ${
-                          request.status === 'APROBAT'
-                            ? 'bg-accent/10 text-accent'
-                            : request.status === 'RESPINS'
-                              ? 'bg-surface-raised text-text-muted line-through'
-                              : 'bg-surface-raised text-text-secondary'
-                        }`}
-                        title={getLeaveStatusLabel(request.status)}
-                      >
-                        {formatLeaveDayRange(request.startDate, request.endDate)} ·{' '}
-                        {getLeaveStatusLabel(request.status).toLowerCase()}
+                      <li key={request.id}>
+                        <button
+                          type="button"
+                          disabled={openingRequestId !== null}
+                          onClick={() => onOpenRequest(request.id)}
+                          className={`rounded-full px-2 py-0.5 text-xs transition-colors hover:ring-1 hover:ring-border disabled:cursor-wait ${
+                            request.status === 'APROBAT'
+                              ? 'bg-accent/10 text-accent'
+                              : request.status === 'RESPINS'
+                                ? 'bg-surface-raised text-text-muted line-through'
+                                : 'bg-surface-raised text-text-secondary'
+                          }${openingRequestId === request.id ? ' opacity-60' : ''}`}
+                          title={`${getLeaveStatusLabel(request.status)} · deschide cererea`}
+                        >
+                          {formatLeaveDayRange(request.startDate, request.endDate)} ·{' '}
+                          {getLeaveStatusLabel(request.status).toLowerCase()}
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -331,7 +398,7 @@ function LeaveCalendarResults({ poll }: { poll: PollDto }) {
             </ul>
           )}
           <p className="mt-2 text-xs text-text-muted">
-            Cererile se aprobă din pagina de concedii, ca oricare altele.
+            Atinge o cerere ca s-o aprobi sau s-o respingi.
           </p>
         </div>
       )}
