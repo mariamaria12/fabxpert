@@ -55,4 +55,15 @@ describe('Leave requests by date range (e2e)', () => {
   it('ignores the range when it is missing', async () => {
     expect((await listIds(`personId=${personId}`)).length).toBe(3);
   });
+
+  // Dropping an unreadable filter would answer with everyone's requests.
+  it.each(['personId=not-a-person', 'from=2031-13-40', 'status=MAYBE'])(
+    'refuses an unreadable filter (%s)',
+    async (query) => {
+      const response = await request(app.getHttpServer())
+        .get(`/leave-requests?${query}`)
+        .set(authHeader(adminCookie));
+      expect(response.status).toBe(400);
+    },
+  );
 });

@@ -8,7 +8,7 @@ Sections: 1 Foundation and security · 2 Timesheets · 3 Overtime and leave ·
 4 Projects, assemblies, panou · 5 Reports and accounting document ·
 6 Mobile + impersonation · 7 Everything else.
 
-Reviewed so far: 1 to 5. Sections 6 and 7 have not been read yet — see
+Reviewed so far: 1 to 6. Section 7 has not been read yet — see
 "Sections still to review" at the end.
 
 ## Section 1 — Foundation and security (reviewed 4 Oct 2026)
@@ -351,6 +351,77 @@ cost is 800 h it is on track.
 - Weekend hours: the reports count project hours, not pay, so they stay
   together; nothing to split as overtime does.
 
+## Section 6 — Mobile app and impersonation (reviewed 18 Dec 2026)
+
+Already fixed in that pass:
+- A shared phone kept getting the previous account's pushes after a logout. Logout now unregisters the device.
+- A logout that failed offline did nothing on screen.
+- A failed "Încarcă mai multe" in Concediile mele hid the requests already shown.
+- Activities never refreshed in a long-open app.
+- An older lookup response could land after a newer one, on both sides.
+- In impersonation:
+  - Deleting a pontaj and cancelling a request skipped the "acting as" confirm.
+  - Escape or a backdrop click during that confirm closed the whole view and lost the form.
+  - The confirm said yes when no dialog was registered.
+- The leave list answered an unreadable filter with everyone's requests (now 400, as the timesheet list does).
+- The poll detail now opens each requested range in the leave review panel. The user asked for this; it is not a review finding.
+
+Not ported on purpose: the mobile page-1 dedupe is a module-level promise. In
+impersonation it could hand one person's pontaje to the next person opened, so
+the twin keeps only the newest-response guard.
+
+### 🟡 Impersonation acts with admin rules on the server
+
+The admin's own session does the writes, so the server applies admin rules,
+not the employee's:
+- `LeaveService.assertCanModify` skips the pending-only check for ADMIN. A request approved by someone else meanwhile can still be cancelled from the impersonation view, where the employee would get a 409.
+- `TimesheetService` skips `readyForExecution` and role visibility for ADMIN. A project unpinned after the picker loaded still takes the pontaj.
+
+- Decide: keep it (the admin may), or have impersonated calls apply the employee's rules. That needs a marker on the request, e.g. a header naming the person.
+
+### 🟡 Who filed it is lost for leave and for edits
+
+Timesheet creates record the admin in `userId`. `LeaveRequest` has no creator
+column, so leave filed through impersonation looks filed by the employee.
+Timesheet and leave edits record no editor at all.
+
+- Fix: `createdByUserId` (and maybe `updatedByUserId`) on `LeaveRequest`, set from the current user.
+- Needs: a migration.
+
+### 🟡 No polls or notifications in impersonation
+
+Mobile wraps the flow in `PollGate`, `PollsProvider` and `NotificationsProvider`,
+and shows `PollBanner` and `NotificationBanner`. The impersonation copy has none
+of them and no CSS for them. The admin sees a home screen without the blocking
+poll, the banner or the reminders the employee sees.
+
+- Decide: show them read-only, or let the admin answer as the employee. Answering is a write, so it needs a gated wrapper in `impersonationApi.ts`.
+
+### 🟡 A leave calendar poll cannot be answered with "no days"
+
+The submit button needs a change (`hasChanges`). Someone who wants no days off
+can't send an empty pick. The poll stays "Nu ai răspuns" with "Deschide
+calendarul", is counted as not answered for the admin, and its notification is
+never dismissed by a vote. Since bd1eea5 the notification is at least hidden
+on the home screen while the banner shows.
+
+- Decide: a "Nu vreau zile libere" answer stored as answered with no days, or accept that silence means no.
+
+### 🟢 Smaller ones
+
+- A pontaj saved on a weak signal whose answer is lost shows an error. A second tap then saves it twice. A fast double tap does not: the button is disabled before the second tap lands. Same root as the missing idempotency key.
+- The mobile over-balance warning compares one request with the approved-only balance. Several pending requests that together exceed it are not flagged. It is also always this year's balance, the same as "The leave balance shown ignores the request's year" in section 3.
+- The poll preview (`PollPreviewModal` → impersonation `LeaveCalendarPollScreen`) plays answers back locally:
+  - It groups days without the kept ones and rejects no overlaps, unlike `poll-leave-calendar.service.ts`.
+  - It builds the calendar with no person, so an answered poll previews with nothing preselected.
+- `.claude/skills/impersonation-mirror/SKILL.md` says the admin can edit pieces in `TimesheetEdit`. The code has them read-only on both sides. `.claude/skills/` is in `.git/info/exclude`, so the skill is not versioned.
+- Mobile login:
+  - An inactive employee is told "Acest cont este pentru aplicația de administrare".
+  - A server error after a correct password reads "Utilizator sau parolă incorecte".
+- A session ended by a 401 (deactivated, expired) cannot unregister its push device. Dropping subscriptions on deactivation belongs with push pruning in section 7.
+- "Încarcă mai multe" on Pontajele mele pages by offset. Entries added in between shift a row onto the next page twice.
+- The impersonation theme is the admin's stored choice. `.option-row-title-line .finisaj-badge` in `impersonation.css` matches nothing, since the web `FinisajBadge` has no such class.
+
 ## Tests that fail for reasons of their own (seen 4 Oct 2026)
 
 Found on a full `test:e2e` run; none of them is in code touched by the review.
@@ -367,29 +438,10 @@ Found on a full `test:e2e` run; none of them is in code touched by the review.
 
 ## Sections still to review
 
-Paused on 4 Oct 2026 after section 3; sections 4 and 5 done on 18 Dec 2026. Same method as before: the API side read
+Paused on 4 Oct 2026 after section 3; sections 4 to 6 done on 18 Dec 2026. Same method as before: the API side read
 in full, the web side by a second reader with its findings re-checked in code,
 then fixes for what is local and an entry here for what needs a decision. Line
 counts are from that day.
-
-### Section 6 — Mobile app and impersonation (about 15,500 lines)
-
-- Mobile: `apps/mobile/src` (about 8,300).
-- Impersonation: `apps/web/app/(app)/admin/impersonation` (about 7,200).
-
-Worth looking at first:
-
-- Diff every mobile file against its impersonation twin (the map is in
-  `.claude/skills/impersonation-mirror/SKILL.md`) and list where they drifted.
-- Double submit on the time entry and leave forms: the API has no idempotency,
-  so a second tap creates a second entry.
-- The lookup cache (`MobileLookupCacheContext`): stale projects and activities,
-  and what a worker sees after an admin changes them.
-- Offline and flaky network: what is lost when a save fails.
-- The assembly picking flow against its UX rules.
-- Push notifications and the service worker.
-- `impersonationApi`: that every call really acts as the impersonated person
-  and that writes are confirmed.
 
 ### Section 7 — Everything else (about 11,400 lines)
 

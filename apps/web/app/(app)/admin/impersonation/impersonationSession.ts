@@ -46,13 +46,14 @@ export function setImpersonationConfirmHandler(
 
 /**
  * Ask the admin to confirm a mutating action. Resolves `true` when confirmed.
- * Falls back to `true` if no dialog is registered (should not happen in practice).
+ * With no dialog registered (the view already closed) nothing is confirmed, so
+ * nothing is written as someone else without the admin seeing it.
  */
 export function requestImpersonationConfirm(
   kind: ImpersonationActionKind,
 ): Promise<boolean> {
   if (!confirmHandler) {
-    return Promise.resolve(true);
+    return Promise.resolve(false);
   }
   return confirmHandler(kind);
 }

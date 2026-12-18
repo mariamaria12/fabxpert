@@ -1,9 +1,14 @@
 import { logout } from '@fabxpert/shared';
 import type { MeResponse } from '@fabxpert/shared';
 import { useEffect, useRef, useState } from 'react';
+import { useToast } from '../context/ToastContext';
 import { useTheme } from '../hooks/useTheme';
+import { unregisterPushDevice } from '../notifications/pushDevice';
+import { apiErrorToastMessage } from '../utils/apiToastMessage';
 import { nextTheme, THEMES, type ThemeIcon } from '../utils/theme';
 import { getUserDisplayName, getUserInitials } from '../utils/userDisplay';
+
+const PUSH_UNREGISTER_TIMEOUT_MS = 3000;
 
 interface AppHeaderProps {
   user: MeResponse;
@@ -25,6 +30,7 @@ export function AppHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
+  const { showToast } = useToast();
   const themeMeta = THEMES.find((item) => item.id === theme) ?? THEMES[0];
 
   useEffect(() => {
@@ -49,7 +55,21 @@ export function AppHeader({
 
   async function handleLogout() {
     setMenuOpen(false);
-    await logout();
+
+    // A shared phone must stop getting this account's pushes. Capped, so a
+    // service worker that never answers does not hold the logout up.
+    await Promise.race([
+      unregisterPushDevice().catch(() => undefined),
+      new Promise((resolve) => window.setTimeout(resolve, PUSH_UNREGISTER_TIMEOUT_MS)),
+    ]);
+
+    try {
+      await logout();
+    } catch (caught) {
+      // Still signed in on the server — say so instead of doing nothing.
+      showToast(apiErrorToastMessage(caught), 'error');
+      return;
+    }
     onLogout();
   }
 

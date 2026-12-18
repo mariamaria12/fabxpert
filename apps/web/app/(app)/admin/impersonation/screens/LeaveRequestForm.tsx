@@ -177,6 +177,10 @@ export function LeaveRequestForm({
       return;
     }
 
+    if (!(await requestImpersonationConfirm('delete-concediu'))) {
+      return;
+    }
+
     setIsDeleting(true);
 
     try {

@@ -10,6 +10,8 @@ import type {
 } from '@fabxpert/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { MobileErrorScreen } from './MobileErrorScreen';
+import { useToast } from '../context/ToastContext';
+import { apiErrorToastMessage } from '../utils/apiToastMessage';
 import {
   formatLeaveDateRange,
   formatLeaveDuration,
@@ -48,6 +50,7 @@ export function MyLeaveRequests({
   onCreateNew,
   onEditRequest,
 }: MyLeaveRequestsProps) {
+  const { showToast } = useToast();
   const [balance, setBalance] = useState<LeaveBalanceDto | null>(null);
   const [overtime, setOvertime] = useState<OvertimeBalanceDto | null>(null);
   const [requests, setRequests] = useState<LeaveRequestDto[]>([]);
@@ -103,8 +106,9 @@ export function MyLeaveRequests({
       setRequests((current) => [...current, ...response.data]);
       setPage(response.meta.page);
       setTotalPages(response.meta.totalPages);
-    } catch {
-      setLoadError('A apărut o eroare la încărcare.');
+    } catch (caught) {
+      // The requests already on screen stay; the button is there to try again.
+      showToast(apiErrorToastMessage(caught), 'error');
     } finally {
       setIsLoadingMore(false);
     }

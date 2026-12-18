@@ -67,16 +67,22 @@ export function ImpersonationModal({ user, onClose }: ImpersonationModalProps) {
     };
   }, [user.personId]);
 
-  // Close on Escape.
+  // Escape closes the view, or only answers "Nu" while a confirm is open, so the
+  // form behind it is not lost.
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
+      if (event.key !== 'Escape') {
+        return;
       }
+      if (confirmState) {
+        resolveConfirm(false);
+        return;
+      }
+      onClose();
     }
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  }, [onClose, confirmState]);
 
   function resolveConfirm(value: boolean) {
     setConfirmState((current) => {
@@ -94,9 +100,14 @@ export function ImpersonationModal({ user, onClose }: ImpersonationModalProps) {
       aria-modal="true"
       aria-label={`Impersonare ${fullName}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
+        if (event.target !== event.currentTarget) {
+          return;
         }
+        if (confirmState) {
+          resolveConfirm(false);
+          return;
+        }
+        onClose();
       }}
     >
       <div className="imp-modal">

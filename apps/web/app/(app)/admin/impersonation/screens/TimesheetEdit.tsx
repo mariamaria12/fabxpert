@@ -97,6 +97,10 @@ export function TimesheetEdit({ timesheet, onSaved, onCancel }: TimesheetEditPro
       return;
     }
 
+    if (!(await requestImpersonationConfirm('delete-pontaj'))) {
+      return;
+    }
+
     setIsDeleting(true);
 
     try {

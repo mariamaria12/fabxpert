@@ -70,7 +70,12 @@ function parseListFilters(query: Record<string, string>): LeaveRequestListFilter
     from: query.from,
     to: query.to,
   });
-  return result.success ? { ...result.data } : {};
+  // A filter that cannot be read is refused: dropping it would answer with
+  // everyone's requests, as the timesheet list already guards against.
+  if (!result.success) {
+    throw new BadRequestException(result.error.issues[0]?.message ?? 'Invalid filters');
+  }
+  return { ...result.data };
 }
 
 @Controller('leave-requests')
