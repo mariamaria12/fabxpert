@@ -61,9 +61,10 @@ export class PollController {
       personId: string;
       from: string;
       to: string;
+      pollId?: string;
     },
   ) {
-    return this.leaveCalendar.preview(query.personId, query.from, query.to);
+    return this.leaveCalendar.preview(query.personId, query.from, query.to, query.pollId);
   }
 
   @Get(':id/leave-calendar')

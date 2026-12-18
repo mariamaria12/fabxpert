@@ -42,8 +42,17 @@ export class PollLeaveCalendarService {
     return this.buildCalendar(personId, poll.window.from, poll.window.to, pollId);
   }
 
-  /** Admin preview — any person, any window, nothing tied to a saved poll. */
-  async preview(personId: string, from: string, to: string): Promise<LeaveCalendarDto> {
+  /**
+   * Admin preview — any person, any window. A saved poll's id marks that
+   * person's answers to it as such, so they show preselected as they would on
+   * the phone; an unknown id simply matches nothing.
+   */
+  async preview(
+    personId: string,
+    from: string,
+    to: string,
+    pollId?: string,
+  ): Promise<LeaveCalendarDto> {
     if (to < from) {
       throw new BadRequestException('Calendar end must be on or after its start');
     }
@@ -59,7 +68,7 @@ export class PollLeaveCalendarService {
     if (!person) {
       throw new NotFoundException(`Person with id ${personId} not found`);
     }
-    return this.buildCalendar(personId, from, to, null);
+    return this.buildCalendar(personId, from, to, pollId ?? null);
   }
 
   async answer(

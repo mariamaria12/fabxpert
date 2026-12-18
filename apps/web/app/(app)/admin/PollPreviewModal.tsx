@@ -10,6 +10,8 @@ import './impersonation/impersonation.css';
 interface PollPreviewModalProps {
   /** The poll as the form holds it — it need not be saved. */
   poll: PollDto;
+  /** The saved poll's id, when there is one, so answers already given show as such. */
+  savedPollId?: string;
   onClose: () => void;
 }
 
@@ -22,7 +24,7 @@ function isInAudience(user: UserDto): boolean {
  * Shows a leave calendar poll in a phone frame, exactly as the employee gets
  * it, with a real employee's balance and leave. Nothing is sent or saved.
  */
-export function PollPreviewModal({ poll, onClose }: PollPreviewModalProps) {
+export function PollPreviewModal({ poll, savedPollId, onClose }: PollPreviewModalProps) {
   const [people, setPeople] = useState<UserDto[]>([]);
   const [personId, setPersonId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -118,6 +120,7 @@ export function PollPreviewModal({ poll, onClose }: PollPreviewModalProps) {
               key={`${personId}-${restartKey}`}
               poll={poll}
               personId={personId}
+              savedPollId={savedPollId}
               // Closing or sending in the preview starts it over, as a fresh open would.
               onAnswered={() => setRestartKey((key) => key + 1)}
               onDismiss={onClose}

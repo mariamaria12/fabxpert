@@ -364,20 +364,19 @@ Already fixed in that pass:
   - Escape or a backdrop click during that confirm closed the whole view and lost the form.
   - The confirm said yes when no dialog was registered.
 - The leave list answered an unreadable filter with everyone's requests (now 400, as the timesheet list does).
+- Fixed afterwards, the same day:
+  - The poll preview now plays an answer back the way the server stores it: the same kept days, the same runs, the same refusal of a day already on leave. It shows a person's answers to a saved poll as theirs.
+  - Mobile login tells a server error apart from a wrong password, and a deactivated employee apart from an admin account. The server still answers an inactive account like a wrong password, on purpose (tested in section 1).
+  - The impersonation skill no longer claims that pieces are editable in `TimesheetEdit`, and it names the module-level state rule.
 - The poll detail now opens each requested range in the leave review panel. The user asked for this; it is not a review finding.
+
+Decided on 18 Dec 2026: impersonation keeps the admin's rules on the server
+(cancelling a request approved meanwhile, a pontaj on a project the employee no
+longer sees). The admin may; it is not to be changed to the employee's rules.
 
 Not ported on purpose: the mobile page-1 dedupe is a module-level promise. In
 impersonation it could hand one person's pontaje to the next person opened, so
 the twin keeps only the newest-response guard.
-
-### 🟡 Impersonation acts with admin rules on the server
-
-The admin's own session does the writes, so the server applies admin rules,
-not the employee's:
-- `LeaveService.assertCanModify` skips the pending-only check for ADMIN. A request approved by someone else meanwhile can still be cancelled from the impersonation view, where the employee would get a 409.
-- `TimesheetService` skips `readyForExecution` and role visibility for ADMIN. A project unpinned after the picker loaded still takes the pontaj.
-
-- Decide: keep it (the admin may), or have impersonated calls apply the employee's rules. That needs a marker on the request, e.g. a header naming the person.
 
 ### 🟡 Who filed it is lost for leave and for edits
 
@@ -411,13 +410,6 @@ on the home screen while the banner shows.
 
 - A pontaj saved on a weak signal whose answer is lost shows an error. A second tap then saves it twice. A fast double tap does not: the button is disabled before the second tap lands. Same root as the missing idempotency key.
 - The mobile over-balance warning compares one request with the approved-only balance. Several pending requests that together exceed it are not flagged. It is also always this year's balance, the same as "The leave balance shown ignores the request's year" in section 3.
-- The poll preview (`PollPreviewModal` → impersonation `LeaveCalendarPollScreen`) plays answers back locally:
-  - It groups days without the kept ones and rejects no overlaps, unlike `poll-leave-calendar.service.ts`.
-  - It builds the calendar with no person, so an answered poll previews with nothing preselected.
-- `.claude/skills/impersonation-mirror/SKILL.md` says the admin can edit pieces in `TimesheetEdit`. The code has them read-only on both sides. `.claude/skills/` is in `.git/info/exclude`, so the skill is not versioned.
-- Mobile login:
-  - An inactive employee is told "Acest cont este pentru aplicația de administrare".
-  - A server error after a correct password reads "Utilizator sau parolă incorecte".
 - A session ended by a 401 (deactivated, expired) cannot unregister its push device. Dropping subscriptions on deactivation belongs with push pruning in section 7.
 - "Încarcă mai multe" on Pontajele mele pages by offset. Entries added in between shift a row onto the next page twice.
 - The impersonation theme is the admin's stored choice. `.option-row-title-line .finisaj-badge` in `impersonation.css` matches nothing, since the web `FinisajBadge` has no such class.

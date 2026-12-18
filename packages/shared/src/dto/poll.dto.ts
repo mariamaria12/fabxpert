@@ -142,6 +142,8 @@ export const leaveCalendarPreviewQuerySchema = z.object({
   personId: z.string().trim().min(1),
   from: pollDateSchema,
   to: pollDateSchema,
+  /** A saved poll being previewed: its answers then read as answers, not other leave. */
+  pollId: z.string().trim().min(1).optional(),
 });
 
 /** Someone who picked an option. Only sent to admins. */

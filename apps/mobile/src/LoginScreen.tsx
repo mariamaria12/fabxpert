@@ -7,6 +7,23 @@ interface LoginScreenProps {
   onSuccess: (user: MeResponse) => void;
 }
 
+/**
+ * Only a refusal of the credentials reads as a wrong password. The server answers
+ * an inactive account the same way on purpose, so it is not told apart here.
+ */
+function loginErrorMessage(caught: unknown): string {
+  if (!(caught instanceof ApiError)) {
+    return 'A apărut o eroare. Încearcă din nou.';
+  }
+  if (caught.status === 0) {
+    return 'Nu s-a putut contacta serverul.';
+  }
+  if (caught.status === 400 || caught.status === 401) {
+    return 'Utilizator sau parolă incorecte.';
+  }
+  return 'A apărut o eroare. Încearcă din nou.';
+}
+
 export function LoginScreen({ onSuccess }: LoginScreenProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -35,13 +52,13 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
 
       // ADMIN accounts are web-only (architecture.md, Authorization) — clear the session.
       await logout();
-      setError('Acest cont este pentru aplicația de administrare.');
+      setError(
+        me.role === 'EMPLOYEE'
+          ? 'Contul tău este dezactivat. Vorbește cu administratorul.'
+          : 'Acest cont este pentru aplicația de administrare.',
+      );
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 0) {
-        setError('Nu s-a putut contacta serverul.');
-      } else {
-        setError('Utilizator sau parolă incorecte.');
-      }
+      setError(loginErrorMessage(caught));
     } finally {
       setIsSubmitting(false);
     }

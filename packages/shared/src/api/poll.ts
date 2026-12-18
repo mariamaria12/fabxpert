@@ -77,7 +77,13 @@ export function answerLeaveCalendarPoll(id: string, input: AnswerLeaveCalendarIn
 }
 
 /** Admin only — someone's calendar for any window, so a poll can be previewed before saving. */
-export function previewLeaveCalendar(params: { personId: string; from: string; to: string }) {
-  const query = new URLSearchParams(params).toString();
+export function previewLeaveCalendar(params: {
+  personId: string;
+  from: string;
+  to: string;
+  pollId?: string;
+}) {
+  const { pollId, ...rest } = params;
+  const query = new URLSearchParams(pollId ? { ...rest, pollId } : rest).toString();
   return request<LeaveCalendarDto>(`/polls/leave-calendar-preview?${query}`);
 }

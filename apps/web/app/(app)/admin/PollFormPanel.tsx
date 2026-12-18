@@ -592,6 +592,7 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
       {previewOpen && hasCalendarWindow && (
         <PollPreviewModal
           poll={formValuesToPreviewPoll(values, poll)}
+          savedPollId={poll?.id}
           onClose={() => setPreviewOpen(false)}
         />
       )}

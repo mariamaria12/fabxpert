@@ -19,6 +19,8 @@ interface LeaveCalendarPollScreenProps {
   poll: PollDto;
   /** Whose balance and leave the preview shows. */
   personId: string;
+  /** Set when the poll is already saved, so the person's answers to it show as such. */
+  savedPollId?: string;
   /** The pick landed — the poll comes back with its answered state. */
   onAnswered: (poll: PollDto) => void;
   /** Left without sending. */
@@ -27,23 +29,52 @@ interface LeaveCalendarPollScreenProps {
 
 const WEEKDAY_LABELS = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
 
-function loadCalendar(from: string, to: string, personId: string): Promise<LeaveCalendarDto> {
-  return previewLeaveCalendar({ personId, from, to });
+function loadCalendar(
+  from: string,
+  to: string,
+  personId: string,
+  savedPollId: string | undefined,
+): Promise<LeaveCalendarDto> {
+  return previewLeaveCalendar({ personId, from, to, pollId: savedPollId });
+}
+
+function daysOf(requests: LeaveCalendarDto['requests']): Set<string> {
+  const days = new Set<string>();
+  for (const request of requests) {
+    for (const day of listDayKeys(request.startDate, request.endDate)) {
+      days.add(day);
+    }
+  }
+  return days;
 }
 
 /**
- * Admin preview: nothing is saved. The answer is played back locally so the
- * admin sees the confirmation the employee gets.
+ * Admin preview: nothing is saved. The answer is played back locally the way
+ * `PollLeaveCalendarService.answer` does it — the same days kept, the same
+ * runs, the same refusal of a day already on leave — so the admin sees what
+ * the employee would.
  */
 async function submitDays(
   poll: PollDto,
   days: string[],
   calendar: LeaveCalendarDto,
 ): Promise<AnswerLeaveCalendarResponse> {
-  const kept = calendar.requests.filter(
-    (request) => !(request.fromThisPoll && request.status === 'IN_ASTEPTARE'),
+  const replaceable = (request: LeaveCalendarDto['requests'][number]) =>
+    request.fromThisPoll && request.status === 'IN_ASTEPTARE';
+  const live = calendar.requests.filter((request) => request.status !== 'RESPINS');
+  // Days covered by leave that stays: approved answers and anything made elsewhere.
+  const kept = daysOf(live.filter((request) => !replaceable(request)));
+  const keptFromThisPoll = daysOf(
+    live.filter((request) => request.fromThisPoll && request.status === 'APROBAT'),
   );
-  const added = groupLeaveDays(days).map((run, index) => ({
+
+  const newDays = days.filter((day) => !keptFromThisPoll.has(day));
+  if (newDays.some((day) => kept.has(day))) {
+    throw new ApiError(409, 'Leave already exists for one of the picked days');
+  }
+
+  const stays = calendar.requests.filter((request) => !replaceable(request));
+  const added = groupLeaveDays(newDays, kept).map((run, index) => ({
     id: `preview-${index}`,
     startDate: run.startDate,
     endDate: run.endDate,
@@ -51,8 +82,11 @@ async function submitDays(
     fromThisPoll: true,
   }));
   return {
-    poll: { ...poll, hasAnswered: added.length > 0 },
-    calendar: { ...calendar, requests: [...kept, ...added] },
+    poll: {
+      ...poll,
+      hasAnswered: added.length > 0 || stays.some((request) => request.fromThisPoll),
+    },
+    calendar: { ...calendar, requests: [...stays, ...added] },
   };
 }
 
@@ -86,6 +120,7 @@ function workingDaysOf(startDate: string, endDate: string): string[] {
 export function LeaveCalendarPollScreen({
   poll,
   personId,
+  savedPollId,
   onAnswered,
   onDismiss,
 }: LeaveCalendarPollScreenProps) {
@@ -112,7 +147,7 @@ export function LeaveCalendarPollScreen({
   useEffect(() => {
     let cancelled = false;
     setLoadError(false);
-    loadCalendar(from, to, personId)
+    loadCalendar(from, to, personId, savedPollId)
       .then((next) => {
         if (!cancelled) {
           applyCalendar(next);
@@ -128,7 +163,7 @@ export function LeaveCalendarPollScreen({
     };
     // The banner refetches polls when it opens one; a fresh object for the same
     // poll must not wipe what the user is picking.
-  }, [from, to, personId]);
+  }, [from, to, personId, savedPollId]);
 
   const months = useMemo(() => (from && to ? buildLeaveCalendarMonths(from, to) : []), [from, to]);
 
