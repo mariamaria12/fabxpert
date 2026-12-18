@@ -1,7 +1,7 @@
 'use client';
 
 import { getProjectSummary, type ProjectSummaryProjectRow } from '@fabxpert/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { useRegisterPanouRefetch } from '../PanouRefreshContext';
 import { ProjectHoursCard } from './ProjectHoursCard';
@@ -18,6 +18,7 @@ export function PanouHoursView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadSeqRef = useRef(0);
   const loadSummary = useCallback(
     async (background = false) => {
       if (!background) {
@@ -25,13 +26,21 @@ export function PanouHoursView() {
       }
       setError(null);
 
+      // A newer load (another period or filter) may have started; only the latest one lands.
+      const seq = ++loadSeqRef.current;
       try {
         const response = await getProjectSummary(period);
-        setProjects(response.projects);
+        if (seq === loadSeqRef.current) {
+          setProjects(response.projects);
+        }
       } catch (caught) {
-        setError(apiErrorToastMessage(caught));
+        if (seq === loadSeqRef.current) {
+          setError(apiErrorToastMessage(caught));
+        }
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [period],

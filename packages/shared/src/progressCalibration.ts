@@ -60,6 +60,10 @@ function sumOf(record: Record<string, number>): number {
  * Scales the weights to sum to 1 with every share inside the band: a share
  * that falls outside is pinned to the edge, and what is left is split over the
  * others in proportion, until nothing moves.
+ *
+ * One side is pinned per pass, the shares over the band first. Pinning both at
+ * once can pin every activity, and the pinned edges alone need not add up to 1
+ * (two activities at 0.1 and 0.6 leave 0.3 unassigned).
  */
 function boundedShares(raw: Record<string, number>): Record<string, number> {
   const { min, max } = PROGRESS_CALIBRATION_BOUNDS.activityShare;
@@ -74,9 +78,13 @@ function boundedShares(raw: Record<string, number>): Record<string, number> {
   for (;;) {
     const free = ids.filter((id) => pinned[id] === undefined);
     const room = 1 - sumOf(pinned);
+    if (free.length === 0) {
+      return pinned;
+    }
     const freeTotal = free.reduce((total, id) => total + raw[id], 0);
     const shares = Object.fromEntries(free.map((id) => [id, (raw[id] / freeTotal) * room]));
-    const outside = free.filter((id) => shares[id] < min || shares[id] > max);
+    const over = free.filter((id) => shares[id] > max);
+    const outside = over.length > 0 ? over : free.filter((id) => shares[id] < min);
     if (outside.length === 0) {
       return { ...shares, ...pinned };
     }

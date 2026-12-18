@@ -13,7 +13,7 @@ import {
   type SortOrder,
 } from '@fabxpert/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProjectFormPanel } from './ProjectFormPanel';
 import { ProjectDetailsList } from './ProjectDetailsList';
 import { projectActionsColumn, ProjectRowActions } from './projectActionsColumn';
@@ -343,9 +343,13 @@ export default function ProjectsPage() {
     ];
   }, [openEdit, setReportProjectId]);
 
+  const loadSeqRef = useRef(0);
   const loadProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // A filter change fires a load and then resets the page, which fires
+    // another; only the latest may fill the table.
+    const seq = ++loadSeqRef.current;
 
     try {
       const response = await listProjects({
@@ -361,12 +365,19 @@ export default function ProjectsPage() {
         sortBy,
         sortOrder,
       });
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setProjects(response.data);
       setTotal(response.meta.total);
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [
     page,

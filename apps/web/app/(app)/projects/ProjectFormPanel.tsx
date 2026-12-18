@@ -276,8 +276,9 @@ function buildUpdatePayload(
     visibleForRoleIds: values.visibleForRoleIds,
     // Left out unless changed here, so a form opened from a stub cannot clear the set.
     ...(untrackedActivitiesTouched ? { untrackedActivityIds: values.untrackedActivityIds } : {}),
-    ...(values.startDate ? { startDate: values.startDate } : {}),
-    ...(values.dueDate ? { dueDate: values.dueDate } : {}),
+    // Sent as null when cleared, or a removed date would quietly stay.
+    startDate: values.startDate || null,
+    dueDate: values.dueDate || null,
     color: values.color,
   };
 }
@@ -321,6 +322,8 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const [employeeRolesLoading, setEmployeeRolesLoading] = useState(false);
   const [editProject, setEditProject] = useState<ProjectDto | null>(null);
   const [editProjectLoading, setEditProjectLoading] = useState(false);
+  /** The full project never arrived: the form holds a stub, and saving it would clear what the stub lacks. */
+  const [editProjectLoadFailed, setEditProjectLoadFailed] = useState(false);
   const [readyForExecutionTouched, setReadyForExecutionTouched] = useState(false);
   const [untrackedActivitiesTouched, setUntrackedActivitiesTouched] = useState(false);
   const [trackingActivities, setTrackingActivities] = useState<ActivityDto[]>([]);
@@ -337,6 +340,9 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const [creatingClient, setCreatingClient] = useState(false);
 
   const isBusy = isSubmitting || isDeleting;
+  // Until the full project is in, the form may hold a stub from a pinned card,
+  // with no notes among other things; saving it would erase them.
+  const editSaveBlocked = mode === 'edit' && (editProjectLoading || editProjectLoadFailed);
   const title = mode === 'create' ? 'Proiect nou' : 'Editează proiectul';
   // The panel refetches the project when it opens, so that count wins over the
   // row that opened it — a pinned card hands over a stub with none.
@@ -407,6 +413,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     setAssemblyEditOpen(false);
     setIsDeleting(false);
     setEditProject(null);
+    setEditProjectLoadFailed(false);
     setReadyForExecutionTouched(false);
     setUntrackedActivitiesTouched(false);
     setPiecesByActivity(null);
@@ -442,6 +449,8 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       .catch(() => {
         if (!cancelled) {
           setEditProject(project);
+          setEditProjectLoadFailed(true);
+          setFormError('Proiectul nu s-a putut încărca. Închide panoul și deschide-l din nou.');
         }
       })
       .finally(() => {
@@ -719,7 +728,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isBusy) {
+    if (isBusy || editSaveBlocked) {
       return;
     }
 
@@ -937,7 +946,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       <button
         type="submit"
         form="project-form"
-        disabled={isBusy}
+        disabled={isBusy || editSaveBlocked}
         className="flex-1 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-accent-contrast disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isSubmitting ? 'Se salvează…' : mode === 'create' ? 'Adaugă' : 'Salvează'}

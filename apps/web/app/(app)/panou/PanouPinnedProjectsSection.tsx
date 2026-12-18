@@ -161,6 +161,7 @@ export const PanouPinnedProjectsSection = forwardRef<
   const isMobile = useIsMobile();
   const effectiveViewMode: PanouPinnedViewMode = isMobile ? 'one-column' : viewMode;
   const fetchSeqRef = useRef(0);
+  const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useScrollToReturnProject(
     () => (returnProjectId ? document.getElementById(panouProjectElementId(returnProjectId)) : null),
@@ -314,17 +315,29 @@ export const PanouPinnedProjectsSection = forwardRef<
     nextColumn0: PinnedProjectSummaryRow[],
     nextColumn1: PinnedProjectSummaryRow[],
   ) {
-    const previous = projects;
+    // A summary already on its way was read before this order: it must not land
+    // after it and snap the cards back.
+    fetchSeqRef.current += 1;
     setProjects(mergePinnedProjectColumns(nextColumn0, nextColumn1));
 
+    const columns: [string[], string[]] = [
+      nextColumn0.map((project) => project.id),
+      nextColumn1.map((project) => project.id),
+    ];
+    // Each request carries the whole order, so they go one after another: two
+    // quick drags must reach the server in the order they were made.
+    const request = reorderQueueRef.current
+      .catch(() => undefined)
+      .then(() => reorderPinnedProjects(columns));
+    reorderQueueRef.current = request;
+
     try {
-      await reorderPinnedProjects([
-        nextColumn0.map((project) => project.id),
-        nextColumn1.map((project) => project.id),
-      ]);
+      await request;
     } catch (caught) {
-      setProjects(previous);
       showToast(apiErrorToastMessage(caught), 'error');
+      // A later drag may already have carried this move to the server, so
+      // the screen takes the server's order rather than the one from before.
+      void loadPinnedSummary(true);
     }
   }
 

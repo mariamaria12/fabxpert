@@ -427,10 +427,23 @@ export class ProjectService {
         AND ${visibilitySql}
       -- Same order the panou shows pinned projects in (row-major across its two
       -- columns), so the mobile list matches; everything else follows by name.
+      -- The row is the card's place in its column, not the raw index: an unpin
+      -- leaves gaps, and the panou closes them up when it lays the cards out.
       ORDER BY
         p."isPinned" DESC,
-        CASE WHEN p."isPinned" THEN p."indexPanou" END ASC NULLS LAST,
-        CASE WHEN p."isPinned" THEN p."panouColumn" END ASC NULLS LAST,
+        CASE WHEN p."isPinned" THEN (
+          SELECT COUNT(*) FROM projects q
+          WHERE q."isPinned" AND q."deletedAt" IS NULL
+            AND COALESCE(q."panouColumn", 0) = COALESCE(p."panouColumn", 0)
+            AND (
+              COALESCE(q."indexPanou", 2147483647) < COALESCE(p."indexPanou", 2147483647)
+              OR (
+                COALESCE(q."indexPanou", 2147483647) = COALESCE(p."indexPanou", 2147483647)
+                AND q.name < p.name
+              )
+            )
+        ) END ASC NULLS LAST,
+        CASE WHEN p."isPinned" THEN COALESCE(p."panouColumn", 0) END ASC NULLS LAST,
         p.name ASC
     `;
 
@@ -720,19 +733,24 @@ export class ProjectService {
         isPinned: true,
         ...notDeleted(),
       },
-      select: { panouColumn: true },
+      select: { panouColumn: true, indexPanou: true },
     });
 
+    // Unpinning, finishing or deleting a project leaves a gap in its column, so
+    // the count picks the shorter column but the slot goes after the last index:
+    // a count would land on an index still in use and sort the card mid-column.
     const columnCounts = [0, 0];
+    const lastIndex = [-1, -1];
     for (const project of pinned) {
       const column = project.panouColumn ?? 0;
       if (column === 0 || column === 1) {
         columnCounts[column] += 1;
+        lastIndex[column] = Math.max(lastIndex[column], project.indexPanou ?? -1);
       }
     }
 
     const panouColumn = columnCounts[0] <= columnCounts[1] ? 0 : 1;
-    return { panouColumn, indexPanou: columnCounts[panouColumn] };
+    return { panouColumn, indexPanou: lastIndex[panouColumn] + 1 };
   }
 
   private async assertCompanyExists(companyId: string): Promise<void> {

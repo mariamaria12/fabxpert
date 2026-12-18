@@ -62,6 +62,24 @@ describe('computeProgressCalibration', () => {
     assert.ok(Math.abs(result.activityWeights.weld - bounds.activityShare.max) < 1e-9);
     assert.ok(Math.abs(result.activityWeights.paint - 0.4) < 1e-9);
   });
+
+  it('keeps the shares summing to 1 when one activity dwarfs the rest', () => {
+    // Welding is 20× each of the others: on a single pass all four fall outside
+    // the band, and pinning them all at once left 0.1 of the progress unassigned.
+    const samples = [1, 2, 3].map(() => ({
+      weightKg: 10_000,
+      pieces: 50,
+      minutesByActivity: { cut: 60 * 10, fit: 60 * 10, paint: 60 * 10, weld: 60 * 200 },
+    }));
+    const result = computeProgressCalibration(samples, ['cut', 'fit', 'paint', 'weld']);
+    const shares = Object.values(result.activityWeights);
+    assert.ok(Math.abs(shares.reduce((total, share) => total + share, 0) - 1) < 1e-9);
+    assert.ok(Math.abs(result.activityWeights.weld - bounds.activityShare.max) < 1e-9);
+    for (const share of shares) {
+      assert.ok(share >= bounds.activityShare.min - 1e-9 && share <= bounds.activityShare.max + 1e-9);
+    }
+  });
+
   it('does not read a project that skipped painting as cheap per piece', () => {
     // a = 0.02 h/kg, b = 1.6 h/piece → 80 kg per piece; every other project
     // was galvanised, so its painting hours never happened.

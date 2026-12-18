@@ -1,7 +1,7 @@
 'use client';
 
 import { getOnLeave, type LeaveRequestDto } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { PersonName } from '@/components/PersonAvatar';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
@@ -52,6 +52,7 @@ export function PanouOnLeaveView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadSeqRef = useRef(0);
   const loadOnLeave = useCallback(
     async (background = false) => {
       if (!periodReady) {
@@ -63,13 +64,21 @@ export function PanouOnLeaveView() {
       }
       setError(null);
 
+      // A newer load (another period or filter) may have started; only the latest one lands.
+      const seq = ++loadSeqRef.current;
       try {
         const response = await getOnLeave(period);
-        setRequests(response.requests);
+        if (seq === loadSeqRef.current) {
+          setRequests(response.requests);
+        }
       } catch (caught) {
-        setError(apiErrorToastMessage(caught));
+        if (seq === loadSeqRef.current) {
+          setError(apiErrorToastMessage(caught));
+        }
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [period, periodReady],

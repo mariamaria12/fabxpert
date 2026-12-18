@@ -8,7 +8,7 @@ Sections: 1 Foundation and security · 2 Timesheets · 3 Overtime and leave ·
 4 Projects, assemblies, panou · 5 Reports and accounting document ·
 6 Mobile + impersonation · 7 Everything else.
 
-Reviewed so far: 1, 2 and 3. Sections 4–7 have not been read yet — see
+Reviewed so far: 1, 2, 3 and 4. Sections 5–7 have not been read yet — see
 "Sections still to review" at the end.
 
 ## Section 1 — Foundation and security (reviewed 4 Oct 2026)
@@ -240,6 +240,71 @@ allows.
 - The leave list and leave calendar have no guard against an older response
   landing last; leave list filters fall back to none when one is invalid.
 
+## Section 4 — Projects, assemblies, panou (reviewed 18 Dec 2026)
+
+Already fixed in that pass: a typed count in "Loghează execuția" replacing
+the pieces already ticked by hand instead of adding to them, every save in the
+assembly editor rounding weights per piece to two decimals, a cleared start or
+due date that never saved, a form opened from a pinned card erasing the notes
+when the full project failed to load, the panou views and the projects list
+showing an older response, two quick drags on the pinned cards reaching the
+server in the wrong order or snapping back, a project reopened from the
+completed table missing from the in-progress one, a new pin landing mid-column
+after an unpin, the mobile project order drifting from the panou after an
+unpin, activity shares that could fall outside their band, and the leak
+warning past ten phones on the availability stream.
+
+### 🟡 A deleted mark keeps its name
+
+The unique index on `(projectId, name)` covers soft-deleted assemblies. Renaming
+a line onto the name of a deleted one answers 409 "există deja un ansamblu cu
+acest nume", for a mark nobody can see. `AssemblyListScreen.handleSave` runs
+the deletions first so that "a mark can be dropped … or freed up for a rename,
+in one save" — that does not work: drop A1 and rename A2 to A1 in one save, and
+the rename fails.
+
+- Decide: which line is "A1" afterwards? The deleted one holds the timesheets
+  and is what a re-import or "add" revives by name (`create`, `importForProject`).
+  Options: rename the deleted row out of the way on such a rename (its history
+  stays, but a later import no longer revives it), or refuse with a message that
+  says the name belongs to a deleted mark.
+
+### 🟡 A deleted project keeps its code
+
+`projects.code` is unique across deleted projects too. Recreating a project
+with the code of a deleted one answers 409 "A project with this code already
+exists", for a project that is not in any list.
+
+- Decide: free the code on delete (e.g. suffix it), revive the deleted project,
+  or keep refusing with a message that names the deleted one.
+
+### 🟢 Smaller ones
+
+- Assembly progress still counts timesheets of a deleted person
+  (`loadAssemblyProgress`, `loadProjectProgress`, the gap in
+  `setManualProgress`), while the calibration minutes leave them out. Same
+  decision as "Deleting a person hides their hours but not their pieces" in
+  section 2.
+- Row numbers in workbook import issues are off when the sheet has empty rows:
+  `sheetToRows` skips them (`includeEmpty: false`), so "rândul N" no longer
+  matches Excel. Keeping the row numbers moves the header search too, which only
+  looks at the first ten rows.
+- `setManualProgress` accepts an activity the project has switched off; the
+  ticks are stored but count nowhere.
+- `reorderPinnedProjects` does not need the full pinned set, so a stale panou
+  leaves a project pinned meanwhile on its old index; one unpinned meanwhile
+  fails the whole reorder with 400.
+- The assembly count, weight and progress in a table row stay stale after the
+  list is edited from that row (`ProjectAssemblyCountCell` passes no
+  `onChanged`; `ProjectBreakdownRow` only reloads the breakdown).
+- On a July-register paste, an "Obs." note shaped like a project code is taken
+  as the code (`parseExcelProjectPaste.ts`, column 16), with no "no Cod
+  proiect" warning.
+- A new project with a pending list sends the hidden typed weight, not the list
+  weight it shows; harmless unless the list import after it fails.
+- Anything typed in the project form while the full project is still loading
+  is overwritten when it arrives (saving is blocked meanwhile, typing is not).
+
 ## Tests that fail for reasons of their own (seen 4 Oct 2026)
 
 Found on a full `test:e2e` run; none of them is in code touched by the review.
@@ -256,31 +321,10 @@ Found on a full `test:e2e` run; none of them is in code touched by the review.
 
 ## Sections still to review
 
-Paused on 4 Oct 2026 after section 3. Same method as before: the API side read
+Paused on 4 Oct 2026 after section 3; section 4 done on 18 Dec 2026. Same method as before: the API side read
 in full, the web side by a second reader with its findings re-checked in code,
 then fixes for what is local and an entry here for what needs a decision. Line
 counts are from that day.
-
-### Section 4 — Projects, assemblies, panou (about 11,800 lines)
-
-- API: `apps/api/src/project`, `apps/api/src/assembly` (about 2,500).
-- Web: `apps/web/app/(app)/projects`, `apps/web/app/(app)/panou` (about 9,300).
-- Shared: `assemblyImport.ts`, `assemblyProgress.ts`, `progressCalibration.ts`,
-  `projectComplexity.ts`, `projectStatus.ts`, `steelProfile.ts`, `finisaj.ts`.
-
-Worth looking at first:
-
-- Project visibility for employees (`project-visibility.util.ts`) and how
-  "ready for execution" follows pin and status.
-- The assembly import (text and workbook) and re-import over an existing list:
-  rows matched by `(projectId, name)`, what happens to marks that disappear and
-  to timesheets already linked to them.
-- The progress formula and its calibration from delivered projects.
-- Pinned order and panou columns under concurrent edits.
-- Already seen from section 2: assembly progress does not exclude timesheets of
-  a deleted person, while the hours beside it do.
-- Two e2e specs here are already failing — see "Tests that fail for reasons of
-  their own".
 
 ### Section 5 — Reports (about 3,650 lines)
 
@@ -342,4 +386,6 @@ Worth looking at first:
 
 - The timezone change described under section 2 (work dates as UTC midnight,
   "today" in `Europe/Bucharest`). It touches timesheets, leave and overtime, so
-  it waits until section 4 and 5 have shown what else depends on it.
+  it waits until section 5 has shown what else depends on it. Section 4 added
+  nothing that depends on it: project dates are shown with local getters, which
+  read UTC midnight as the right day in Romania.

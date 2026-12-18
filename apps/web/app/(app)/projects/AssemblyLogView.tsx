@@ -188,7 +188,9 @@ export function AssemblyLogView({
         markable.push({
           assemblyId: assembly.id,
           // An empty or zeroed cell falls back to "close the line" server-side.
-          quantityDone: Number.isInteger(typed) && typed > 0 ? typed : undefined,
+          // The cell offers what is left, so a typed count adds to the pieces
+          // already ticked by hand; the server stores the manual total.
+          quantityDone: Number.isInteger(typed) && typed > 0 ? state.manual + typed : undefined,
         });
       }
       if (state.manual > 0) {

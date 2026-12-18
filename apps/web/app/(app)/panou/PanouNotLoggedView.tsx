@@ -7,7 +7,7 @@ import {
   type Period,
   type UserDto,
 } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { PersonName } from '@/components/PersonAvatar';
 import { ImpersonationModal } from '../admin/impersonation/ImpersonationModal';
@@ -248,6 +248,7 @@ export function PanouNotLoggedView() {
     [addFor],
   );
 
+  const loadSeqRef = useRef(0);
   const loadNotLogged = useCallback(
     async (background = false) => {
       if (!background) {
@@ -258,13 +259,21 @@ export function PanouNotLoggedView() {
       }
       setError(null);
 
+      // A newer load (another period or filter) may have started; only the latest one lands.
+      const seq = ++loadSeqRef.current;
       try {
         const response = await getNotLogged(period, includeExternalCollaborators);
-        setPersons(response.persons);
+        if (seq === loadSeqRef.current) {
+          setPersons(response.persons);
+        }
       } catch (caught) {
-        setError(apiErrorToastMessage(caught));
+        if (seq === loadSeqRef.current) {
+          setError(apiErrorToastMessage(caught));
+        }
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [period, includeExternalCollaborators],

@@ -6,7 +6,7 @@ import {
   type DashboardMetricsResponse,
   type Period,
 } from '@fabxpert/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { useRegisterPanouRefetch } from '../PanouRefreshContext';
 import { usePanouDashboard, type PanouView } from './PanouDashboardContext';
@@ -101,18 +101,27 @@ export function PanouMetricCards() {
     setActiveView(view);
   }
 
+  const loadSeqRef = useRef(0);
   const loadMetrics = useCallback(async () => {
     if (!periodReady) {
       return;
     }
 
+    // A newer load (another period or filter) may have started; only the latest one lands.
+    const seq = ++loadSeqRef.current;
     try {
       const response = await getDashboardMetrics(period, includeExternalCollaborators);
-      setMetrics(response);
+      if (seq === loadSeqRef.current) {
+        setMetrics(response);
+      }
     } catch {
-      setMetrics(null);
+      if (seq === loadSeqRef.current) {
+        setMetrics(null);
+      }
     } finally {
-      setMetricsLoading(false);
+      if (seq === loadSeqRef.current) {
+        setMetricsLoading(false);
+      }
     }
   }, [period, periodReady, setMetrics, includeExternalCollaborators]);
 

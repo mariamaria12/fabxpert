@@ -1,7 +1,7 @@
 'use client';
 
 import { formatPersonName, getPersonSummary, type PersonSummaryPersonRow } from '@fabxpert/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TimesheetExportPanel } from '@/app/(app)/timesheets/TimesheetExportPanel';
 import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { PersonName } from '@/components/PersonAvatar';
@@ -81,6 +81,7 @@ export function PanouPeopleView() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editPerson, setEditPerson] = useState<PersonSummaryPersonRow | null>(null);
 
+  const loadSeqRef = useRef(0);
   const loadSummary = useCallback(
     async (background = false) => {
       if (!background) {
@@ -88,13 +89,21 @@ export function PanouPeopleView() {
       }
       setError(null);
 
+      // A newer load (another period or filter) may have started; only the latest one lands.
+      const seq = ++loadSeqRef.current;
       try {
         const response = await getPersonSummary(period);
-        setPersons(response.persons);
+        if (seq === loadSeqRef.current) {
+          setPersons(response.persons);
+        }
       } catch (caught) {
-        setError(apiErrorToastMessage(caught));
+        if (seq === loadSeqRef.current) {
+          setError(apiErrorToastMessage(caught));
+        }
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [period],

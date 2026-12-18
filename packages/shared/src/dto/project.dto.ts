@@ -147,6 +147,9 @@ const untrackedActivityIdsSchema = z.array(
 export const updateProjectSchema = createProjectSchema
   .extend({
     color: z.union([hexColorSchema, z.null()]).optional(),
+    // Null clears the date. It must come first: coerced, null would read as 1970.
+    startDate: z.union([z.null(), z.coerce.date()]).optional(),
+    dueDate: z.union([z.null(), z.coerce.date()]).optional(),
     untrackedActivityIds: untrackedActivityIdsSchema.optional(),
   })
   .partial()

@@ -16,6 +16,11 @@ const HEARTBEAT_MS = 30_000;
 export class ProjectAvailabilityEventsService {
   private readonly emitter = new EventEmitter();
 
+  constructor() {
+    // One listener per open phone; past ten Node would log a leak warning.
+    this.emitter.setMaxListeners(0);
+  }
+
   emitChanged(): void {
     this.emitter.emit('availability', {
       type: 'available-projects-changed',

@@ -446,6 +446,14 @@ const ProjectTableSection = forwardRef<
             ? updated.status === 'FINALIZAT'
             : updated.status !== 'FINALIZAT';
 
+        // A project that just moved into this section (reopened from the
+        // completed table) is not on this page yet; the list is read again so
+        // it lands where the sort puts it.
+        if (belongsToSection && !projects.some((project) => project.id === updated.id)) {
+          void loadProjects();
+          return;
+        }
+
         setProjects((current) => {
           const exists = current.some((project) => project.id === updated.id);
 
@@ -464,7 +472,7 @@ const ProjectTableSection = forwardRef<
         void loadProjects();
       },
     }),
-    [loadProjects, statusGroup],
+    [loadProjects, projects, statusGroup],
   );
 
   function handleSortChange(nextSortBy: string, nextSortOrder: SortOrder) {

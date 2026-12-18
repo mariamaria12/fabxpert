@@ -262,7 +262,13 @@ function validateDrafts(
     if (length.value !== row.existing.length) {
       input.length = length.value;
     }
-    if (weight.value !== row.existing.weightPerPiece) {
+    // The cell shows the weight rounded to two decimals, so the parsed cell is
+    // compared with what it started as: an untouched 2.982 kg must not go back
+    // as 2.98.
+    if (
+      draft.weightPerPiece.trim() !== formatWeightDraft(row.existing.weightPerPiece) &&
+      weight.value !== row.existing.weightPerPiece
+    ) {
       input.weightPerPiece = weight.value;
     }
 
