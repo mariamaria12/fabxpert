@@ -171,23 +171,40 @@ export class UserService {
     await this.assertPersonExists(input.personId);
 
     const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+    const fields = {
+      email: input.email,
+      passwordHash,
+      role: input.role,
+      isActive: input.isActive ?? true,
+      // External collaborators only ever see the projects assigned to them.
+      restrictedProjects: input.angajatExtern ? true : (input.restrictedProjects ?? false),
+      // Admins are office accounts by definition; the flag is free for the rest.
+      isOfficeUser: input.role === 'ADMIN' ? true : (input.isOfficeUser ?? false),
+      angajatExtern: input.angajatExtern ?? false,
+    };
 
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          email: input.email,
-          passwordHash,
-          role: input.role,
-          personId: input.personId,
-          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-          // External collaborators only ever see the projects assigned to them.
-          restrictedProjects: input.angajatExtern ? true : (input.restrictedProjects ?? false),
-          // Admins are office accounts by definition; the flag is free for the rest.
-          isOfficeUser: input.role === 'ADMIN' ? true : (input.isOfficeUser ?? false),
-          ...(input.angajatExtern !== undefined ? { angajatExtern: input.angajatExtern } : {}),
-        },
-        select: userSelect,
+      const user = await this.prisma.$transaction(async (tx) => {
+        await freeEmailOfDeletedAccounts(tx, input.email, input.personId);
+
+        // A person keeps one account row: one deleted earlier comes back with
+        // what was typed now, and its votes and notifications come with it.
+        const deleted = await tx.user.findFirst({
+          where: { personId: input.personId, deletedAt: { not: null } },
+          select: { id: true },
+        });
+        return deleted
+          ? tx.user.update({
+              where: { id: deleted.id },
+              data: { ...fields, deletedAt: null },
+              select: userSelect,
+            })
+          : tx.user.create({
+              data: { ...fields, personId: input.personId },
+              select: userSelect,
+            });
       });
+      this.authUserCache.invalidate(user.id);
       if (user.restrictedProjects) {
         this.availabilityEvents.emitChanged();
       }
@@ -244,6 +261,9 @@ export class UserService {
     }
 
     try {
+      if (input.email !== undefined && input.email !== existing.email) {
+        await freeEmailOfDeletedAccounts(this.prisma, input.email, null);
+      }
       const user = await this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
           where: { id },
@@ -332,5 +352,31 @@ export class UserService {
     }
 
     throw error;
+  }
+}
+
+/**
+ * A deleted account gives up its e-mail to whoever uses it next. The address is
+ * kept, made unique by the account id, so it stays readable in the database.
+ * The person's own deleted account is left alone: create revives it instead.
+ */
+async function freeEmailOfDeletedAccounts(
+  db: Prisma.TransactionClient,
+  email: string,
+  keepForPersonId: string | null,
+): Promise<void> {
+  const holders = await db.user.findMany({
+    where: {
+      email,
+      deletedAt: { not: null },
+      ...(keepForPersonId ? { personId: { not: keepForPersonId } } : {}),
+    },
+    select: { id: true },
+  });
+  for (const holder of holders) {
+    await db.user.update({
+      where: { id: holder.id },
+      data: { email: `${email}#deleted-${holder.id}` },
+    });
   }
 }

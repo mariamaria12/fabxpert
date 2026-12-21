@@ -4,6 +4,7 @@ import {
   ApiError,
   createCompany,
   createCompanySchema,
+  DELETED_PROJECT_CODE_MESSAGE,
   createProject,
   createProjectSchema,
   deleteProject,
@@ -142,6 +143,10 @@ const COMPLEXITY_SCALE_TEXT = formatComplexityScale();
 function mapApiFormError(message: string): string {
   if (message === 'A project with this code already exists') {
     return 'Există deja un proiect cu acest cod.';
+  }
+  if (message.startsWith(DELETED_PROJECT_CODE_MESSAGE)) {
+    const name = message.slice(DELETED_PROJECT_CODE_MESSAGE.length);
+    return `Codul aparține proiectului șters „${name}”. Folosește alt cod sau cere restaurarea lui.`;
   }
   if (message === 'companyId does not reference an existing company') {
     return 'Clientul selectat nu există.';

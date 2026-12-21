@@ -149,6 +149,7 @@ export {
   createProjectSchema,
   updateProjectSchema,
   PROJECT_STATUS_VALUES,
+  DELETED_PROJECT_CODE_MESSAGE,
 } from './dto/project.dto';
 export type {
   ProjectDto,

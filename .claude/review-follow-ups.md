@@ -254,29 +254,15 @@ after an unpin, the mobile project order drifting from the panou after an
 unpin, activity shares that could fall outside their band, and the leak
 warning past ten phones on the availability stream.
 
-### 🟡 A deleted mark keeps its name
+### Decided on 21 Dec 2026: names held by deleted rows
 
-The unique index on `(projectId, name)` covers soft-deleted assemblies. Renaming
-a line onto the name of a deleted one answers 409 "există deja un ansamblu cu
-acest nume", for a mark nobody can see. `AssemblyListScreen.handleSave` runs
-the deletions first so that "a mark can be dropped … or freed up for a rename,
-in one save" — that does not work: drop A1 and rename A2 to A1 in one save, and
-the rename fails.
-
-- Decide: which line is "A1" afterwards? The deleted one holds the timesheets
-  and is what a re-import or "add" revives by name (`create`, `importForProject`).
-  Options: rename the deleted row out of the way on such a rename (its history
-  stays, but a later import no longer revives it), or refuse with a message that
-  says the name belongs to a deleted mark.
-
-### 🟡 A deleted project keeps its code
-
-`projects.code` is unique across deleted projects too. Recreating a project
-with the code of a deleted one answers 409 "A project with this code already
-exists", for a project that is not in any list.
-
-- Decide: free the code on delete (e.g. suffix it), revive the deleted project,
-  or keep refusing with a message that names the deleted one.
+Done the same day, together with the section 7 entries on accounts and renames:
+- **Marks:** renaming onto a deleted mark wins. The deleted line becomes
+  "A1 (șters)" and keeps its hours, and a later import of A1 updates the live
+  line.
+- **Projects:** reusing a deleted project's code is still refused. The message
+  now names it: "Codul aparține proiectului șters «…»". There is no restore
+  action yet.
 
 ### 🟢 Smaller ones
 
@@ -433,15 +419,19 @@ Already fixed in that pass:
 - The e-mail errors were in raw English.
 - The dev seed had no guard against the production database. It now uses the same block list as the perf seed, moved to `packages/db/prisma/seed-guard.ts`.
 
-### 🟡 A deleted account keeps its e-mail and its person
+### Decided on 21 Dec 2026: deleted accounts and renames
 
-`users.email` and `users.personId` are plain unique indexes, and deleting a user
-is a soft delete. A person whose account was deleted shows as free in the
-"Persoană" picker, but a new account for them, or for the same e-mail, answers
-"Această persoană are deja un cont" / "Există deja un utilizator cu acest
-e-mail". Same family as the deleted marks and project codes in section 4.
-
-- Decide: revive the deleted account on create, free the e-mail and the person on delete, or partial unique indexes (`WHERE "deletedAt" IS NULL`, needs a migration).
+- **Accounts:** creating an account for a person whose account was deleted
+  brings that account back, with the new e-mail, password and role. An e-mail
+  held by someone else's deleted account is freed, kept as
+  `<e-mail>#deleted-<id>`.
+  - A device that kept the old account's cookie, if it hasn't expired, works
+    again after the revival. This is the same gap as "Changing a password does
+    not end existing sessions" in section 1.
+  - Relinking a live account onto a person whose deleted account still exists
+    still answers "already has an account". This is rare.
+- **Roles and activities:** a rename onto a deleted name wins. The deleted row
+  becomes "Nume (ștearsă)", which is what its old hours show from then on.
 
 ### 🟡 Deleting a person leaves their account working
 
@@ -450,12 +440,6 @@ still signs in and logs time against a person no longer listed under Persoane.
 The person form gives no warning.
 
 - Decide: deactivate the account with the person, or flag it on delete (the house rule is flag, not block). This ties in with "Deleting a person hides their hours but not their pieces" in section 2.
-
-### 🟡 Renaming a role or activity onto a deleted name
-
-Revive-on-create works. A rename onto the name of a deleted role or activity
-answers "Există deja…" for a row nobody can see. Same decision as above and in
-section 4.
 
 ### 🟢 Smaller ones
 
@@ -495,6 +479,9 @@ whose findings were re-checked in code. What was local got fixed; what needs a
 decision has an entry above.
 
 ### Cross-cutting, after the sections
+
+Decided on 21 Dec 2026: every day boundary, deadline and "today" means
+Romanian time (Europe/Bucharest), never the server's timezone.
 
 - The timezone change described under section 2 (work dates as UTC midnight,
   "today" in `Europe/Bucharest`). It touches timesheets, leave and overtime, so

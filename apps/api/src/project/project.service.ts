@@ -15,6 +15,7 @@ import type {
   SortOrder,
   UpdateProjectInput,
 } from '@fabxpert/shared/dto/project.dto';
+import { DELETED_PROJECT_CODE_MESSAGE } from '@fabxpert/shared/dto/project.dto';
 import { pickRandomProjectColor } from '@fabxpert/shared/projectColor';
 import {
   isProjectAutoReadyForExecution,
@@ -503,7 +504,7 @@ export class ProjectService {
       }
       return toProjectDto(project);
     } catch (error) {
-      this.handleUniqueViolation(error);
+      return this.handleUniqueViolation(error, input.code);
     }
   }
 
@@ -639,7 +640,7 @@ export class ProjectService {
 
       return toProjectDto(project, false, existing.assembliesWithoutWeight, progressPercent);
     } catch (error) {
-      this.handleUniqueViolation(error);
+      return this.handleUniqueViolation(error, input.code);
     }
   }
 
@@ -819,11 +820,25 @@ export class ProjectService {
     return activityIds.filter((id) => trackingIds.has(id));
   }
 
-  private handleUniqueViolation(error: unknown): never {
+  /**
+   * A deleted project keeps its code, with its hours and assemblies. Reusing
+   * the code is refused, but the answer names that project instead of one
+   * nobody can find in the lists.
+   */
+  private async handleUniqueViolation(error: unknown, code?: string): Promise<never> {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
+      const deleted = code
+        ? await this.prisma.project.findFirst({
+            where: { code, deletedAt: { not: null } },
+            select: { name: true },
+          })
+        : null;
+      if (deleted) {
+        throw new ConflictException(`${DELETED_PROJECT_CODE_MESSAGE}${deleted.name}`);
+      }
       throw new ConflictException('A project with this code already exists');
     }
     throw error;

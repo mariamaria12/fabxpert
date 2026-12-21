@@ -24,6 +24,7 @@ import {
   assemblyListWeight,
 } from '@fabxpert/shared/assemblyProgress';
 import { toProfileKey } from '@fabxpert/shared/steelProfile';
+import { moveDeletedNameAside } from '../common/prisma/move-deleted-name-aside.util';
 import { notDeleted } from '../common/prisma/soft-delete.util';
 import {
   buildEmployeeRoleVisibilityWhere,
@@ -279,21 +280,41 @@ export class AssemblyService {
 
     let assembly: ProjectAssembly;
     try {
-      assembly = await this.prisma.projectAssembly.update({
-        where: { id: existing.id },
-        data: {
-          ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.quantity !== undefined ? { quantity: input.quantity } : {}),
-          ...(input.profile !== undefined ? { profile: input.profile, profileKey } : {}),
-          ...(input.length !== undefined ? { length: input.length } : {}),
-          ...(input.weightPerPiece !== undefined
-            ? { weightPerPiece: input.weightPerPiece }
-            : {}),
-        },
+      assembly = await this.prisma.$transaction(async (tx) => {
+        // Renaming onto a deleted mark wins: the deleted line steps aside with
+        // its hours, and a later import of that mark updates this line.
+        if (input.name !== undefined && input.name !== existing.name) {
+          const projectId = existing.projectId;
+          await moveDeletedNameAside({
+            name: input.name,
+            label: 'șters',
+            findDeletedHolder: (name) =>
+              tx.projectAssembly.findFirst({
+                where: { projectId, name, deletedAt: { not: null } },
+                select: { id: true },
+              }),
+            isNameTaken: async (name) =>
+              (await tx.projectAssembly.count({ where: { projectId, name } })) > 0,
+            rename: (holderId, name) =>
+              tx.projectAssembly.update({ where: { id: holderId }, data: { name } }),
+          });
+        }
+        return tx.projectAssembly.update({
+          where: { id: existing.id },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.quantity !== undefined ? { quantity: input.quantity } : {}),
+            ...(input.profile !== undefined ? { profile: input.profile, profileKey } : {}),
+            ...(input.length !== undefined ? { length: input.length } : {}),
+            ...(input.weightPerPiece !== undefined
+              ? { weightPerPiece: input.weightPerPiece }
+              : {}),
+          },
+        });
       });
     } catch (caught) {
-      // One mark per project — renaming onto another line is a conflict, not a
-      // crash. A previously deleted line holds its mark too.
+      // One mark per project — renaming onto another live line is a conflict,
+      // not a crash.
       if (
         caught instanceof PrismaRuntime.PrismaClientKnownRequestError &&
         caught.code === 'P2002'

@@ -110,6 +110,9 @@ const weldLengthMetersSchema = z.union([
   z.null(),
 ]);
 
+/** 409 prefix when a deleted project holds the code; the project's name follows. */
+export const DELETED_PROJECT_CODE_MESSAGE = 'A deleted project holds this code: ';
+
 export const createProjectSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   denumireLucrare: denumireLucrareSchema.optional(),

@@ -9,6 +9,7 @@ import type {
   CreateActivityInput,
   UpdateActivityInput,
 } from '@fabxpert/shared/dto/activity.dto';
+import { moveDeletedNameAside } from '../common/prisma/move-deleted-name-aside.util';
 import { notDeleted } from '../common/prisma/soft-delete.util';
 import { createOrReviveSoftDeletedByName } from '../common/prisma/lookup-revive-create.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -78,12 +79,27 @@ export class ActivityService {
   }
 
   async update(id: string, input: UpdateActivityInput): Promise<ActivityDto> {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
 
     try {
-      const activity = await this.prisma.activity.update({
-        where: { id },
-        data: input,
+      const activity = await this.prisma.$transaction(async (tx) => {
+        // A rename onto the name of a deleted activity wins; the deleted one
+        // steps aside, and its old hours show under the new label.
+        if (input.name !== undefined && input.name !== existing.name) {
+          await moveDeletedNameAside({
+            name: input.name,
+            label: 'ștearsă',
+            findDeletedHolder: (name) =>
+              tx.activity.findFirst({
+                where: { name, deletedAt: { not: null } },
+                select: { id: true },
+              }),
+            isNameTaken: async (name) => (await tx.activity.count({ where: { name } })) > 0,
+            rename: (holderId, name) =>
+              tx.activity.update({ where: { id: holderId }, data: { name } }),
+          });
+        }
+        return tx.activity.update({ where: { id }, data: input });
       });
       return toActivityDto(activity);
     } catch (error) {
