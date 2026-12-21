@@ -88,6 +88,15 @@ export function SearchableMultiSelect({
 
   const firstSelectableId = selectableOptions[0]?.id ?? null;
 
+  // Typing moves the highlight to the top match of what was typed, so Enter picks it.
+  useEffect(() => {
+    if (query.length > 0) {
+      setHighlightedId(firstSelectableId);
+    }
+    // Only a new query moves it; arrow keys own it in between.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
   const updateDropdownPosition = useCallback(() => {
     if (!fieldRef.current) {
       return;
@@ -227,7 +236,9 @@ export function SearchableMultiSelect({
       return;
     }
 
-    if (event.key === 'Escape') {
+    // Escape closes an open list only; marked handled so the panel behind stays open.
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
       closeDropdown();
     }
   }

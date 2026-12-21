@@ -3,6 +3,7 @@
  * All generated rows are tagged so they can be wiped without touching normal dev seed data.
  */
 import type { LeaveStatus, LeaveType, PrismaClient, ProjectStatus, Role } from '@prisma/client';
+import { assertNotProductionDatabase } from './seed-guard';
 
 // ---------------------------------------------------------------------------
 // Marker — used to identify and delete ONLY perf-generated rows
@@ -12,14 +13,6 @@ export const PERF_COMPANY_NAME_PREFIX = '[PERF] ';
 export const PERF_PROJECT_CODE_PREFIX = 'PERF-PRJ-';
 export const PERF_EMAIL_DOMAIN = '@perf.fabxpert.test';
 
-/** Known production Supabase project refs / host patterns — never seed these. */
-const BLOCKED_DATABASE_URL_PATTERNS = [
-  'icniqqtjchvfcixqkgku', // fabxpert-prod (see apps/api/DEPLOY.md)
-  'fabxpert-prod',
-  'fabxpert_prod',
-  '/prod.',
-  'schema=fabxpert_prod',
-] as const;
 
 // ---------------------------------------------------------------------------
 // Volume targets
@@ -65,18 +58,9 @@ export function assertPerfSeedAllowed(action: 'seed' | 'clear'): void {
     );
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(`[perf-${action}] Refusing to run while NODE_ENV=production.`);
-  }
+  assertNotProductionDatabase(`perf-${action}`);
 
   const lowerUrl = databaseUrl.toLowerCase();
-  for (const pattern of BLOCKED_DATABASE_URL_PATTERNS) {
-    if (lowerUrl.includes(pattern)) {
-      throw new Error(
-        `[perf-${action}] Refusing to run: DATABASE_URL matches blocked production pattern "${pattern}".`,
-      );
-    }
-  }
 
   if (lowerUrl.includes('fabxpert_e2e') || lowerUrl.includes('schema=fabxpert_e2e')) {
     throw new Error(

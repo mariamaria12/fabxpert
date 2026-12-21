@@ -109,6 +109,16 @@ export function SearchableSelect({
 
   const firstSelectableId = selectableOptions[0]?.id ?? null;
 
+  // Typing moves the highlight to the top match of what was typed, so Enter picks
+  // it. Set from the filtered list after the keystroke, not the one before it.
+  useEffect(() => {
+    if (query.length > 0) {
+      setHighlightedId(firstSelectableId);
+    }
+    // Only a new query moves it; arrow keys own it in between.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
   const updateDropdownPosition = useCallback(() => {
     if (!inputRef.current) {
       return;
@@ -229,11 +239,12 @@ export function SearchableSelect({
     }
 
     if (event.key === 'Enter') {
+      // Never submit the form behind it: Enter opens the list or picks from it.
+      event.preventDefault();
       if (!isOpen) {
         openDropdown();
         return;
       }
-      event.preventDefault();
       const highlighted = selectableOptions.find((option) => option.id === highlightedId);
       if (highlighted) {
         selectOption(highlighted);
@@ -241,7 +252,8 @@ export function SearchableSelect({
       return;
     }
 
-    if (event.key === 'Escape') {
+    // Escape closes an open list only; marked handled so the panel behind stays open.
+    if (event.key === 'Escape' && isOpen) {
       event.preventDefault();
       closeDropdown();
     }
@@ -362,7 +374,6 @@ export function SearchableSelect({
               setIsOpen(true);
               updateDropdownPosition();
             }
-            setHighlightedId(firstSelectableId);
           }}
           onKeyDown={handleKeyDown}
           className={FORM_COMBO_INPUT_CLASS}

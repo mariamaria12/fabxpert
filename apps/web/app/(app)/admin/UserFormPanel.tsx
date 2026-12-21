@@ -356,10 +356,22 @@ export function UserFormPanel({ open, mode, user, onClose, onSaved }: UserFormPa
       try {
         await createUser(parsed.data);
         if (autoPresence || dailyWorkMinutes !== null) {
-          await updatePerson(values.personId, {
-            ...(autoPresence ? { autoPresence: true } : {}),
-            ...(dailyWorkMinutes !== null ? { dailyWorkMinutes } : {}),
-          });
+          try {
+            await updatePerson(values.personId, {
+              ...(autoPresence ? { autoPresence: true } : {}),
+              ...(dailyWorkMinutes !== null ? { dailyWorkMinutes } : {}),
+            });
+          } catch {
+            // The account exists by now: saving again would only answer "e-mail
+            // already used". Say what is missing and let the list show the account.
+            showToast(
+              'Contul a fost creat, dar norma sau prezența automată nu s-au salvat. Deschide contul și salvează din nou.',
+              'error',
+            );
+            onSaved();
+            onClose();
+            return;
+          }
         }
         showToast('Utilizator adăugat', 'success');
         onSaved();

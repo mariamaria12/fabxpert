@@ -57,7 +57,7 @@ function mapZodFieldErrors(error: {
     mapped.lastName = 'Numele este obligatoriu.';
   }
   if (flat.email?.[0]) {
-    mapped.email = flat.email[0];
+    mapped.email = 'Adresa de e-mail nu este validă.';
   }
 
   return mapped;
@@ -73,8 +73,9 @@ function buildCreatePayload(values: PersonFormValues) {
   };
 }
 
+/** "Fără funcție" on edit takes the role away, so it goes out as null, not left out. */
 function buildUpdatePayload(values: PersonFormValues) {
-  return buildCreatePayload(values);
+  return { ...buildCreatePayload(values), employeeRoleId: values.employeeRoleId || null };
 }
 
 export interface PersonFormPanelProps {

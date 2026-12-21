@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcryptjs';
 import { createSeedPrismaClient } from './create-seed-prisma';
+import { assertNotProductionDatabase } from './seed-guard';
 import {
   seedActivities,
   seedAdminUser,
@@ -371,6 +372,8 @@ async function seedTestEmployeePairs() {
 }
 
 async function main() {
+  // Demo companies, projects and people must never land in production.
+  assertNotProductionDatabase('seed');
   await seedEmployeeRoles(prisma);
   await seedActivities(prisma);
   await seedAdminUser(prisma);

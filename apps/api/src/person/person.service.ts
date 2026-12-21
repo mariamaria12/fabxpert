@@ -125,9 +125,11 @@ export class PersonService {
   }
 
   async update(id: string, input: UpdatePersonInput): Promise<PersonDto> {
-    await this.findOne(id);
+    const current = await this.findOne(id);
 
-    if (input.employeeRoleId !== undefined) {
+    // Only a role being given has to exist. One the person already holds may have
+    // been deleted since; saving the phone must not fail on it.
+    if (input.employeeRoleId && input.employeeRoleId !== current.employeeRoleId) {
       await this.assertEmployeeRoleExists(input.employeeRoleId);
     }
 

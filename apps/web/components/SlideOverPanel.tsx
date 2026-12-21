@@ -29,7 +29,8 @@ export function SlideOverPanel({
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      // A picker inside that closed its own list on this Escape has marked it handled.
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         onClose();
       }
     }

@@ -1,31 +1,23 @@
 import type { PersonDto } from '@fabxpert/shared';
+import { matchesSearchText } from '@/utils/searchText';
 
-/** TODO: switch to server-side ?search= when Person list API supports it. */
+/**
+ * Case- and diacritic-insensitive: "stefan" finds "Ștefan".
+ * TODO: switch to server-side ?search= when Person list API supports it.
+ */
 export function personMatchesSearch(person: PersonDto, query: string): boolean {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) {
-    return true;
-  }
-
-  const fullName = `${person.firstName} ${person.lastName}`.toLowerCase();
-  const reversedName = `${person.lastName} ${person.firstName}`.toLowerCase();
   const fields = [
-    fullName,
-    reversedName,
-    person.firstName.toLowerCase(),
-    person.lastName.toLowerCase(),
-    person.email?.toLowerCase() ?? '',
-    person.phone?.toLowerCase() ?? '',
-    person.employeeRole?.name.toLowerCase() ?? '',
+    `${person.firstName} ${person.lastName}`,
+    `${person.lastName} ${person.firstName}`,
+    person.email ?? '',
+    person.phone ?? '',
+    person.employeeRole?.name ?? '',
   ];
 
-  return fields.some((field) => field.includes(normalizedQuery));
+  return fields.some((field) => matchesSearchText(field, query));
 }
 
 export function paginateSlice<T>(items: T[], page: number, pageSize: number): T[] {
   const start = (page - 1) * pageSize;
   return items.slice(start, start + pageSize);
 }
-
-/** Max rows fetched for client-side search until API search exists. */
-export const CLIENT_SEARCH_FETCH_SIZE = 500;

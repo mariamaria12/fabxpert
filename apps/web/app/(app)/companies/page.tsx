@@ -6,7 +6,7 @@ import {
   type CompanyListSortBy,
   type SortOrder,
 } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CompanyFormPanel } from './CompanyFormPanel';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
@@ -107,7 +107,12 @@ export default function CompaniesPage() {
     setPage(1);
   }, [debouncedSearch]);
 
+  const loadSeqRef = useRef(0);
+
   const loadCompanies = useCallback(async () => {
+    // A new search while on page 2 asks twice (old page, then page 1); only the
+    // newest answer is shown, whichever lands last.
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
 
@@ -119,12 +124,19 @@ export default function CompaniesPage() {
         sortBy,
         sortOrder,
       });
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setCompanies(response.data);
       setTotal(response.meta.total);
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [page, debouncedSearch, sortBy, sortOrder]);
 

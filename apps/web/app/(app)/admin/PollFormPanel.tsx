@@ -8,6 +8,7 @@ import {
   POLL_MAX_OPTIONS,
   POLL_MIN_OPTIONS,
   POLL_OPTION_MAX_LENGTH,
+  POLL_DESCRIPTION_MAX_LENGTH,
   POLL_TITLE_MAX_LENGTH,
   type PollDto,
   type PollKind,
@@ -225,6 +226,15 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
             : 'Opțiunile trebuie să fie diferite între ele.',
         );
       }
+      // Whatever has no field message of its own still says why nothing was saved.
+      const shown = ['title', 'calendarStartsOn', 'calendarEndsOn', 'options'];
+      if (!Object.keys(fieldErrors).some((field) => shown.includes(field))) {
+        setFormError(
+          fieldErrors.description?.[0]
+            ? `Detaliile pot avea cel mult ${POLL_DESCRIPTION_MAX_LENGTH} de caractere.`
+            : 'Sondajul nu s-a putut salva. Verifică câmpurile.',
+        );
+      }
       return;
     }
 
@@ -387,6 +397,7 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
             value={values.description}
             disabled={isSubmitting}
             placeholder="Context scurt pentru echipă"
+            maxLength={POLL_DESCRIPTION_MAX_LENGTH}
             onChange={(event) =>
               setValues((current) => ({ ...current, description: event.target.value }))
             }

@@ -122,6 +122,15 @@ export class PollService {
    * at open and keeps a banner up for the rest until they close.
    */
   async findActiveForUser(userId: string): Promise<PollDto[]> {
+    // Polls go to the audience only. Anyone else — an external collaborator —
+    // was never notified and is not counted, so the app must not stop them on one.
+    const inAudience = await this.prisma.user.count({
+      where: { id: userId, ...pollAudienceWhere() },
+    });
+    if (inAudience === 0) {
+      return [];
+    }
+
     const now = new Date();
     const polls = await this.prisma.poll.findMany({
       where: {

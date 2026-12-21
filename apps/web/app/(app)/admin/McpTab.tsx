@@ -239,14 +239,25 @@ export function McpTab({ active }: McpTabProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
+  const loadSeqRef = useRef(0);
+
   const load = useCallback(async () => {
+    // Paging quickly keeps several loads in flight; only the newest is shown.
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
 
     try {
-      setSetup(await getMcpSetup());
+      const nextSetup = await getMcpSetup();
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
+      setSetup(nextSetup);
       setSwitchedOff(false);
     } catch (caught) {
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       // The API answers 404 while the feature is not configured on the server.
       if (caught instanceof ApiError && caught.status === 404) {
         setSwitchedOff(true);
@@ -262,6 +273,9 @@ export function McpTab({ active }: McpTabProps) {
         listMcpConnections(),
         listMcpCallSessions({ page: callSessionsPage, pageSize: CALL_SESSIONS_PAGE_SIZE }),
       ]);
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setConnections(nextConnections);
       setCallSessions(nextSessions.data);
       setCallSessionsTotal(nextSessions.meta.total);
@@ -279,9 +293,13 @@ export function McpTab({ active }: McpTabProps) {
       );
       stillOpen.forEach((session) => void loadSessionCalls(session));
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [callSessionsPage, loadSessionCalls]);
 

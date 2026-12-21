@@ -8,9 +8,10 @@ import {
   type SortOrder,
   formatPersonName,
 } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PersonFormPanel } from './PersonFormPanel';
-import { CLIENT_SEARCH_FETCH_SIZE, paginateSlice, personMatchesSearch } from './personSearch';
+import { paginateSlice, personMatchesSearch } from './personSearch';
+import { loadAllPages } from '@/utils/loadAllPages';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
 import { FiltersToggle } from '@/components/FiltersToggle';
@@ -110,37 +111,48 @@ function PersonTableSection({
     setPage(1);
   }, [search]);
 
+  const loadSeqRef = useRef(0);
+
   const loadPersons = useCallback(async () => {
+    // A search typed on and on, or a page switch, can still have an older answer
+    // in flight: only the newest one is shown.
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
 
     try {
-      const listParams = {
-        page: search ? 1 : page,
-        pageSize: search ? CLIENT_SEARCH_FETCH_SIZE : PAGE_SIZE,
-        sortBy,
-        sortOrder,
-        account,
-      };
-
       if (search) {
         // TODO: switch to server-side ?search= when Person list API supports it.
-        const response = await listPersons(listParams);
-        const filtered = response.data.filter((person) => personMatchesSearch(person, search));
+        // Every page, not one capped batch: the API serves at most 200 rows a page.
+        const everyone = await loadAllPages((listPage, pageSize) =>
+          listPersons({ page: listPage, pageSize, sortBy, sortOrder, account }),
+        );
+        if (seq !== loadSeqRef.current) {
+          return;
+        }
+        const filtered = everyone.filter((person) => personMatchesSearch(person, search));
         setPersons(paginateSlice(filtered, page, PAGE_SIZE));
         setTotal(filtered.length);
         onLoaded(account, filtered.length);
       } else {
-        const response = await listPersons(listParams);
+        const response = await listPersons({ page, pageSize: PAGE_SIZE, sortBy, sortOrder, account });
+        if (seq !== loadSeqRef.current) {
+          return;
+        }
         setPersons(response.data);
         setTotal(response.meta.total);
         onLoaded(account, response.meta.total);
       }
     } catch (caught) {
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setError(apiErrorToastMessage(caught));
       onLoaded(account, null);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [account, page, search, sortBy, sortOrder, onLoaded]);
 

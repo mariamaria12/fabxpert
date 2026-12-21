@@ -11,7 +11,13 @@ export const createActivitySchema = z.object({
   tracksAssemblies: z.boolean().optional(),
 });
 
-export const updateActivitySchema = createActivitySchema.partial().refine(
+export const updateActivitySchema = createActivitySchema
+  .extend({
+    /** Null removes the colour ("fără culoare"). */
+    color: z.union([z.null(), hexColorSchema]).optional(),
+  })
+  .partial()
+  .refine(
   (data) => data.name === undefined || data.name.trim().length > 0,
   { message: 'Name cannot be empty', path: ['name'] },
 );

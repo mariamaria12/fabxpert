@@ -203,7 +203,8 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
-                ...(values.color ? { color: values.color } : {}),
+                // "Fără culoare" on edit removes it, so it goes out as null.
+                color: values.color || null,
               })}
               copy={ACTIVITY_COPY}
               getDotColor={(item) => item.color ?? 'var(--color-border-subtle)'}

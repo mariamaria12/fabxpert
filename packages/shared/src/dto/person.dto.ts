@@ -26,6 +26,13 @@ export const createPersonSchema = z.object({
 });
 
 export const updatePersonSchema = createPersonSchema.partial().extend({
+  /** On edit an emptied e-mail must reach the server as null, or the old one stays. */
+  email: z
+    .union([z.null(), z.literal(''), z.string().email()])
+    .transform((value) => (value === '' ? null : value))
+    .optional(),
+  /** Null takes the role away ("Fără funcție"). */
+  employeeRoleId: z.union([z.null(), employeeRoleIdSchema]).optional(),
   annualLeaveDays: z.number().int().nonnegative().optional(),
   /** Contractual working day in minutes. Null goes back to the default 9h. */
   dailyWorkMinutes: z

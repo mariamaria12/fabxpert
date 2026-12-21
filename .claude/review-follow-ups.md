@@ -8,8 +8,8 @@ Sections: 1 Foundation and security · 2 Timesheets · 3 Overtime and leave ·
 4 Projects, assemblies, panou · 5 Reports and accounting document ·
 6 Mobile + impersonation · 7 Everything else.
 
-Reviewed so far: 1 to 6. Section 7 has not been read yet — see
-"Sections still to review" at the end.
+Reviewed: all seven sections (the last on 18 Dec 2026). What is left is the
+cross-cutting work at the end.
 
 ## Section 1 — Foundation and security (reviewed 4 Oct 2026)
 
@@ -414,6 +414,66 @@ on the home screen while the banner shows.
 - "Încarcă mai multe" on Pontajele mele pages by offset. Entries added in between shift a row onto the next page twice.
 - The impersonation theme is the admin's stored choice. `.option-row-title-line .finisaj-badge` in `impersonation.css` matches nothing, since the web `FinisajBadge` has no such class.
 
+## Section 7 — Everything else (reviewed 18 Dec 2026)
+
+Already fixed in that pass:
+- Emptied fields that never saved on edit:
+  - a company's tax code and e-mail;
+  - a person's e-mail and "Fără funcție";
+  - an activity's "fără culoare".
+- A person whose role was deleted could no longer be saved.
+- A deleted activity created again kept its old assembly-step setting.
+- An external collaborator was stopped in the app by a poll that was never sent to them and doesn't count them.
+- Escape inside a picker (person, role, any dropdown) closed the whole panel and lost the form.
+- Enter on a closed picker submitted the form, and typing then Enter picked the wrong option or none.
+- Older responses could land last on the Companii, Persoane and Utilizatori lists and on the Claude sessions pager.
+- The Persoane search saw only the first 200 people, and "stefan" did not find "Ștefan".
+- A poll with over 500 characters of details refused to save without saying why.
+- A new user whose norm failed to save could not be saved again ("e-mail already used").
+- The e-mail errors were in raw English.
+- The dev seed had no guard against the production database. It now uses the same block list as the perf seed, moved to `packages/db/prisma/seed-guard.ts`.
+
+### 🟡 A deleted account keeps its e-mail and its person
+
+`users.email` and `users.personId` are plain unique indexes, and deleting a user
+is a soft delete. A person whose account was deleted shows as free in the
+"Persoană" picker, but a new account for them, or for the same e-mail, answers
+"Această persoană are deja un cont" / "Există deja un utilizator cu acest
+e-mail". Same family as the deleted marks and project codes in section 4.
+
+- Decide: revive the deleted account on create, free the e-mail and the person on delete, or partial unique indexes (`WHERE "deletedAt" IS NULL`, needs a migration).
+
+### 🟡 Deleting a person leaves their account working
+
+`PersonService.softDelete` touches the person only. An account linked to it
+still signs in and logs time against a person no longer listed under Persoane.
+The person form gives no warning.
+
+- Decide: deactivate the account with the person, or flag it on delete (the house rule is flag, not block). This ties in with "Deleting a person hides their hours but not their pieces" in section 2.
+
+### 🟡 Renaming a role or activity onto a deleted name
+
+Revive-on-create works. A rename onto the name of a deleted role or activity
+answers "Există deja…" for a row nobody can see. Same decision as above and in
+section 4.
+
+### 🟢 Smaller ones
+
+- `SlideOverPanel` restores the body scroll on close. Two stacked panels that unmount together (poll detail plus the leave review on top, if the poll list drops the poll meanwhile) can leave the page at `overflow: hidden`. Every panel also uses the same `id="slide-over-title"`.
+- `UserFormPanel`: relinking an account to another person keeps showing the old person's norm and auto-presence, and compares against them.
+- The person form puts Prenume before Nume. An inactive role shows as "Fără funcție" but is kept on save.
+- The company paste:
+  - several rows silently use only the first;
+  - pasting into an edit form blanks every field the row leaves empty.
+- `DateField`: Enter while the typed date is incomplete submits the last valid value, not what is shown. Typing slashes ("1/3/2026") gets mangled.
+- "Persoane fără cont" also lists people whose account is deactivated. This matches the API's `account=none` comment; confirm it is wanted.
+- `getUserInitials` in `UserFormPanel.tsx` is unused and puts the first name first.
+- The company import:
+  - numbers rows by parsed row, not by sheet row;
+  - "create" allows two companies with the same name, which a later import then rejects as ambiguous.
+- A push subscription stays registered after its account is deactivated or deleted. Nothing is sent to it, since notifications go to active accounts only, but pruning it on deactivation would be cleaner.
+- `packages/db/prisma/seed-perf.ts` does not typecheck (`role: string` into `createMany`, line 121). It predates the review.
+
 ## Tests that fail for reasons of their own (seen 4 Oct 2026)
 
 Found on a full `test:e2e` run; none of them is in code touched by the review.
@@ -424,36 +484,15 @@ Found on a full `test:e2e` run; none of them is in code touched by the review.
 - `project-list-filter.e2e-spec.ts` › statusGroup: expects 2 projects in
   progress and gets 3. Looks like a fixture or the status reduction of 24 Sep
   that the test was not updated for.
-- `authorization.e2e-spec.ts` › `/projects/available` fields: expects
-  `code, color, company, id, name` only; the endpoint now also returns
-  `denumireLucrare`, `finisaj` and `notes`, which the pontaj app uses.
+- `authorization.e2e-spec.ts` passed in full on 18 Dec 2026, so its old
+  `/projects/available` fields failure is gone.
 
-## Sections still to review
+## What is left after the sections
 
-Paused on 4 Oct 2026 after section 3; sections 4 to 6 done on 18 Dec 2026. Same method as before: the API side read
-in full, the web side by a second reader with its findings re-checked in code,
-then fixes for what is local and an entry here for what needs a decision. Line
-counts are from that day.
-
-### Section 7 — Everything else (about 11,400 lines)
-
-- API: `company`, `person`, `employee-role`, `poll`, `notification`, `activity`
-  (about 1,900).
-- Web: `admin` without impersonation, `companies`, `people`, and the shared
-  `apps/web/components` (about 9,500).
-- Shared: whatever sections 4–6 did not cover, and `packages/db` seeds and
-  scripts.
-
-Worth looking at first:
-
-- The company import and the lookup "revive on create" helper.
-- Polls: who may vote, voting after close, results visible to employees.
-- Push subscriptions: pruning dead endpoints, a subscription moving between
-  users on a shared phone.
-- Deleting a person or an activity that timesheets still point at.
-- Shared components everything leans on: `DataTable`, `SlideOverPanel`,
-  `SearchableSelect`, `DateField`, `PeriodFilter`, the calendar.
-- The seed scripts' guards against running on the wrong database.
+All seven sections were reviewed: 1 to 3 on 4 Oct 2026, 4 to 7 on 18 Dec 2026.
+Method: the API side was read in full and the web side by a second reader,
+whose findings were re-checked in code. What was local got fixed; what needs a
+decision has an entry above.
 
 ### Cross-cutting, after the sections
 
@@ -461,4 +500,6 @@ Worth looking at first:
   "today" in `Europe/Bucharest`). It touches timesheets, leave and overtime, so
   Sections 4 and 5 add only the `completedAt` day in the reports (see section
   5); project dates are shown with local getters, which read UTC midnight as
-  the right day in Romania.
+  the right day in Romania. Section 7 adds the poll deadline: `closesOn` is
+  stored as the server's end of day, so in production a poll stays open until
+  02:00/03:00 Romanian time the day after.

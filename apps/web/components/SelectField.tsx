@@ -196,7 +196,8 @@ export function SelectField({
       return;
     }
 
-    if (event.key === 'Escape') {
+    // Escape closes an open list only; marked handled so the panel behind stays open.
+    if (event.key === 'Escape' && isOpen) {
       event.preventDefault();
       closeDropdown();
     }

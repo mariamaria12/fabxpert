@@ -99,7 +99,12 @@ function mapZodFieldErrors(error: { flatten: () => { fieldErrors: Record<string,
   for (const field of FIELD_ORDER) {
     const message = flat[field]?.[0];
     if (message) {
-      mapped[field] = field === 'name' ? 'Denumirea este obligatorie.' : message;
+      mapped[field] =
+        field === 'name'
+          ? 'Denumirea este obligatorie.'
+          : field === 'email'
+            ? 'Adresa de e-mail nu este validă.'
+            : message;
     }
   }
 

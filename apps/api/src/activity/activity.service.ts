@@ -64,6 +64,10 @@ export class ActivityService {
             deletedAt: null,
             isActive: input.isActive ?? true,
             ...(input.color !== undefined ? { color: input.color } : {}),
+            // Recreated with the step on or off: that choice wins over the old row's.
+            ...(input.tracksAssemblies !== undefined
+              ? { tracksAssemblies: input.tracksAssemblies }
+              : {}),
           },
         }),
       create: () => this.prisma.activity.create({ data: input }),

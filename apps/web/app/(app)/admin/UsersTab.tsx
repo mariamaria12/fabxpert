@@ -1,7 +1,7 @@
 'use client';
 
 import { formatPersonName, listUsers, type SortOrder, type UserDto } from '@fabxpert/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UserFormPanel } from './UserFormPanel';
 import { ImpersonationModal } from './impersonation/ImpersonationModal';
 import { PersonAvatar } from '@/components/PersonAvatar';
@@ -181,7 +181,12 @@ export function UsersTab({ active }: UsersTabProps) {
     return () => window.clearTimeout(timeout);
   }, [searchInput]);
 
+  const loadSeqRef = useRef(0);
+
   const loadUsers = useCallback(async () => {
+    // Each search fetches several pages; an older search still in flight must not
+    // land over the newer one.
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
 
@@ -199,11 +204,18 @@ export function UsersTab({ active }: UsersTabProps) {
           }),
         LOAD_PAGE_SIZE,
       );
+      if (seq !== loadSeqRef.current) {
+        return;
+      }
       setUsers(allUsers);
     } catch (caught) {
-      setError(apiErrorToastMessage(caught));
+      if (seq === loadSeqRef.current) {
+        setError(apiErrorToastMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [debouncedSearch]);
 

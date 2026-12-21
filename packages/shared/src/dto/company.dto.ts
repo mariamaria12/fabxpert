@@ -13,6 +13,17 @@ const optionalEmail = z
   .optional()
   .transform((value) => (value === '' ? undefined : value));
 
+/** On edit an emptied field must reach the server as null, or the old value stays. */
+const clearableTrimmedString = z
+  .union([z.null(), z.string().trim()])
+  .transform((value) => (value === '' ? null : value))
+  .optional();
+
+const clearableEmail = z
+  .union([z.null(), z.literal(''), z.string().email()])
+  .transform((value) => (value === '' ? null : value))
+  .optional();
+
 const hexColorSchema = z
   .string()
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a hex value in the form #RRGGBB');
@@ -33,6 +44,8 @@ export const createCompanySchema = z.object({
 
 export const updateCompanySchema = createCompanySchema
   .extend({
+    taxCode: clearableTrimmedString,
+    email: clearableEmail,
     color: z.union([hexColorSchema, z.null()]).optional(),
   })
   .partial()
