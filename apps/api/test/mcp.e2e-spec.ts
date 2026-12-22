@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthUserCache } from '../src/auth/auth-user-cache.service';
+import { CATALOG, ENTITY_NAMES } from '../src/mcp/mcp-catalog';
 import { createTestApp } from './helpers/app';
 import { authHeader, login } from './helpers/auth';
 import { getTestPrisma } from './helpers/database';
@@ -12,16 +14,34 @@ const CLIENT_ID = 'fabxpert-claude';
 const REDIRECT_URI = 'https://claude.ai/api/mcp/auth_callback';
 const STATE = 'e2e-state';
 
-// Values no tool may ever return; the whitelist test looks for them.
+// Values no tool may ever return; the whitelist tests look for them.
 const SECRETS = {
-  note: 'e2e-secret-note',
   personEmail: 'secret.person@e2e.test',
   personPhone: '+40700000001',
-  companyEmail: 'secret.company@e2e.test',
-  companyPhone: '+40700000002',
   contactPerson: 'E2E Secret Contact',
-  manualNote: 'e2e-secret-manual-note',
+  contactPersonPhone: '+40700000003',
+  medicalReason: 'e2e-secret-medical-reason',
 } as const;
+
+// Private until December 2026, readable since: the customer asked for all data.
+const TIMESHEET_NOTE = 'E2E notă pontaj';
+const MANUAL_NOTE = 'E2E subcontractat';
+const COMPANY_EMAIL = 'office.company@e2e.test';
+const COMPANY_PHONE = '+40700000002';
+
+/** Columns no catalog entry may name, per Prisma model. */
+const PRIVATE_COLUMNS: Record<string, string[]> = {
+  person: ['phone', 'email', 'deletedAt'],
+  user: ['email', 'passwordHash', 'sessionsValidFrom', 'deletedAt'],
+  company: ['contactPerson', 'contactPersonPhone', 'deletedAt'],
+};
+const PRIVATE_MODELS = [
+  'PushSubscription',
+  'OauthAuthorizationCode',
+  'OauthGrant',
+  'OauthToken',
+  'McpCallLog',
+];
 
 const TRACKED_ACTIVITY = 'E2E Tracked Welding';
 const WORK_DAY = '2026-11-03';
@@ -63,6 +83,16 @@ const ALLOWED_KEYS = new Set([
   'culoare',
   'se_bifeaza_pe_ansamble',
   'activa',
+  // The generic tools: fixed keys around column names, which are values.
+  'entitate',
+  'entitati',
+  'descriere',
+  'campuri',
+  'camp',
+  'tip',
+  'valori',
+  'total',
+  'randuri_analizate',
 ]);
 
 const LEAVE_REASON = 'E2E concediu de odihnă';
@@ -79,6 +109,12 @@ type AssemblyRow = {
   }[];
 };
 type ProjectRow = { cod: string; nr_ansamble: number; ansamble_fara_greutate: number };
+type TablePayload = {
+  coloane: string[];
+  randuri: unknown[][];
+  total?: number;
+  next_cursor?: string | null;
+};
 
 // Read on every request, so setting it here switches the feature on for this file.
 process.env.MCP_PUBLIC_BASE_URL = PUBLIC_BASE_URL;
@@ -245,9 +281,10 @@ describe('MCP server (e2e)', () => {
     await prisma.company.update({
       where: { id: FIXTURES.companies.c1.id },
       data: {
-        email: SECRETS.companyEmail,
-        phone: SECRETS.companyPhone,
+        email: COMPANY_EMAIL,
+        phone: COMPANY_PHONE,
         contactPerson: SECRETS.contactPerson,
+        contactPersonPhone: SECRETS.contactPersonPhone,
       },
     });
 
@@ -269,7 +306,7 @@ describe('MCP server (e2e)', () => {
         // Local midnight, the way the API stores a work day.
         workDate: new Date(2026, 10, 3),
         durationMinutes: 480,
-        notes: SECRETS.note,
+        notes: TIMESHEET_NOTE,
         assemblies: {
           create: { assemblyId: logged.id, activityId: activity.id, quantityDone: 3 },
         },
@@ -280,7 +317,7 @@ describe('MCP server (e2e)', () => {
         assemblyId: closedByHand.id,
         activityId: activity.id,
         quantityDone: 2,
-        note: SECRETS.manualNote,
+        note: MANUAL_NOTE,
         markedById: FIXTURES.users.admin.id,
       },
     });
@@ -303,6 +340,17 @@ describe('MCP server (e2e)', () => {
         startDate: new Date(2026, 10, 20),
         endDate: new Date(2026, 10, 20),
         deletedAt: new Date(),
+      },
+    });
+    // Medical leave on Mon 16 and Tue 17 November: health data, never shown.
+    await prisma.leaveRequest.create({
+      data: {
+        personId: FIXTURES.persons.employee1.id,
+        type: 'MEDICAL',
+        status: 'APROBAT',
+        startDate: new Date(2026, 10, 16),
+        endDate: new Date(2026, 10, 17),
+        reason: SECRETS.medicalReason,
       },
     });
     // Two hours off in lieu on Thu 26 November: not a day off.
@@ -607,7 +655,7 @@ describe('MCP server (e2e)', () => {
       expect(response.body.result.capabilities).toEqual({ tools: {} });
     });
 
-    it('lists exactly the five tools, all marked read-only', async () => {
+    it('lists exactly the eight tools, all marked read-only', async () => {
       const response = await rpc(app, accessToken, 'tools/list');
       expect(response.status).toBe(200);
 
@@ -618,10 +666,13 @@ describe('MCP server (e2e)', () => {
       }[];
       expect(tools.map((tool) => tool.name).sort()).toEqual([
         'activitati',
+        'agregare',
         'ansamble_proiect',
         'concedii',
+        'interogare',
         'lista_proiecte',
         'pontaj',
+        'structura_date',
       ]);
       for (const tool of tools) {
         expect(tool.annotations.readOnlyHint).toBe(true);
@@ -697,17 +748,25 @@ describe('MCP server (e2e)', () => {
       expect(result.isError).toBe(true);
     });
 
-    it('pontaj returns the rows of the interval, without the note', async () => {
+    it('pontaj returns the rows of the interval, with the note', async () => {
       const payload = payloadOf<{ coloane: string[]; randuri: unknown[][] }>(
         await callTool(app, accessToken, 'pontaj', { de_la: '2026-11-01', pana_la: '2026-11-30' }),
       );
-      expect(payload.coloane).toEqual(['data', 'persoana', 'activitate', 'cod_proiect', 'minute']);
+      expect(payload.coloane).toEqual([
+        'data',
+        'persoana',
+        'activitate',
+        'cod_proiect',
+        'minute',
+        'nota',
+      ]);
       expect(payload.randuri).toContainEqual([
         WORK_DAY,
         'EmployeeOne E2E',
         TRACKED_ACTIVITY,
         FIXTURES.projects.ready.code,
         480,
+        TIMESHEET_NOTE,
       ]);
     });
 
@@ -750,7 +809,7 @@ describe('MCP server (e2e)', () => {
       expect(inactive?.activa).toBe(false);
     });
 
-    it('concedii returns the requests overlapping the interval, with the reason', async () => {
+    it('concedii returns the requests overlapping the interval, with the reason, never medical leave', async () => {
       const payload = payloadOf<{ coloane: string[]; randuri: unknown[][] }>(
         await callTool(app, accessToken, 'concedii', {
           de_la: '2026-11-13',
@@ -767,7 +826,8 @@ describe('MCP server (e2e)', () => {
         'minute',
         'motiv',
       ]);
-      // The deleted request on the 20th stays out; hours off count no days.
+      // The medical leave on the 16th and the deleted request on the 20th stay
+      // out; hours off count no days.
       expect(payload.randuri).toEqual([
         ['EmployeeOne E2E', 'ODIHNA', 'APROBAT', '2026-11-09', '2026-11-13', 5, null, LEAVE_REASON],
         [
@@ -833,6 +893,341 @@ describe('MCP server (e2e)', () => {
         expect(everything).not.toContain(secret);
       }
       expect(everything).not.toContain(FIXTURES.users.employee1.email);
+    });
+  });
+
+  describe('generic tools', () => {
+    let accessToken: string;
+
+    beforeAll(async () => {
+      accessToken = (await connect()).accessToken;
+    });
+
+    function interogare(args: Record<string, unknown>): Promise<ToolResult> {
+      return callTool(app, accessToken, 'interogare', args);
+    }
+
+    function agregare(args: Record<string, unknown>): Promise<ToolResult> {
+      return callTool(app, accessToken, 'agregare', args);
+    }
+
+    it('the catalog names only real columns and relations, and none of the private ones', () => {
+      const models = new Map(
+        Prisma.dmmf.datamodel.models.map((model) => [
+          model.name.charAt(0).toLowerCase() + model.name.slice(1),
+          model,
+        ]),
+      );
+      const problems: string[] = [];
+      for (const [entityName, entity] of Object.entries(CATALOG)) {
+        const model = models.get(entity.model);
+        if (!model) {
+          problems.push(`${entityName}: no model ${entity.model}`);
+          continue;
+        }
+        if (PRIVATE_MODELS.includes(model.name)) {
+          problems.push(`${entityName}: private model ${model.name}`);
+        }
+        const fieldOf = (name: string) => model.fields.find((field) => field.name === name);
+        for (const [name, field] of Object.entries(entity.fields)) {
+          if (field.kind === 'relation') {
+            const relation = fieldOf(field.relation);
+            const target = CATALOG[field.entity].model;
+            if (
+              relation?.kind !== 'object' ||
+              relation.isList ||
+              relation.type.charAt(0).toLowerCase() + relation.type.slice(1) !== target
+            ) {
+              problems.push(`${entityName}.${name}: not a to-one relation to ${target}`);
+            }
+          } else if (field.kind === 'list') {
+            const relation = fieldOf(field.relation);
+            if (relation?.kind !== 'object' || !relation.isList) {
+              problems.push(`${entityName}.${name}: not a to-many relation`);
+            }
+          } else {
+            const column = fieldOf(field.column);
+            if (!column || column.kind === 'object') {
+              problems.push(`${entityName}.${name}: no column ${field.column}`);
+            }
+            if ((PRIVATE_COLUMNS[entity.model] ?? ['deletedAt']).includes(field.column)) {
+              problems.push(`${entityName}.${name}: private column ${field.column}`);
+            }
+          }
+        }
+      }
+      expect(problems).toEqual([]);
+    });
+
+    it('structura_date lists every entity, and the fields of one', async () => {
+      const all = payloadOf<{ entitati: { entitate: string }[] }>(
+        await callTool(app, accessToken, 'structura_date'),
+      );
+      expect(all.entitati.map((row) => row.entitate)).toEqual([...ENTITY_NAMES]);
+
+      const leave = payloadOf<{ campuri: { camp: string; valori?: string[] }[] }>(
+        await callTool(app, accessToken, 'structura_date', { entitate: 'concedii' }),
+      );
+      const type = leave.campuri.find((field) => field.camp === 'tip');
+      expect(type?.valori).not.toContain('MEDICAL');
+      expect(type?.valori).toContain('ODIHNA');
+    });
+
+    it('interogare reads fields through relations, filtered by day', async () => {
+      const payload = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'pontaje',
+          campuri: [
+            'data',
+            'minute',
+            'nota',
+            'persoana.nume',
+            'proiect.client.nume',
+            'activitate.nume',
+          ],
+          filtre: [
+            { camp: 'data', operator: 'egal', valoare: WORK_DAY },
+            { camp: 'activitate.nume', operator: 'egal', valoare: TRACKED_ACTIVITY },
+          ],
+        }),
+      );
+      expect(payload.coloane).toEqual([
+        'data',
+        'minute',
+        'nota',
+        'persoana.nume',
+        'proiect.client.nume',
+        'activitate.nume',
+      ]);
+      expect(payload.randuri).toEqual([
+        [
+          WORK_DAY,
+          480,
+          TIMESHEET_NOTE,
+          'EmployeeOne',
+          FIXTURES.companies.c1.name,
+          TRACKED_ACTIVITY,
+        ],
+      ]);
+      expect(payload.total).toBe(1);
+    });
+
+    it('interogare compares days as whole days', async () => {
+      const onActivity = { camp: 'activitate.nume', operator: 'egal', valoare: TRACKED_ACTIVITY };
+      const count = async (operator: string, day: string) =>
+        payloadOf<TablePayload>(
+          await interogare({
+            entitate: 'pontaje',
+            campuri: ['id'],
+            filtre: [onActivity, { camp: 'data', operator, valoare: day }],
+          }),
+        ).total;
+
+      expect(await count('mai_mare_sau_egal', WORK_DAY)).toBe(1);
+      expect(await count('mai_mic_sau_egal', WORK_DAY)).toBe(1);
+      expect(await count('mai_mare', WORK_DAY)).toBe(0);
+      expect(await count('mai_mic', WORK_DAY)).toBe(0);
+    });
+
+    it('interogare pages and sorts', async () => {
+      const first = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'activitati',
+          campuri: ['nume'],
+          ordonare: [{ camp: 'nume', directie: 'desc' }],
+          limita: 1,
+        }),
+      );
+      expect(first.randuri).toHaveLength(1);
+      expect(first.next_cursor).toBe('1');
+
+      const second = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'activitati',
+          campuri: ['nume'],
+          ordonare: [{ camp: 'nume', directie: 'desc' }],
+          limita: 1,
+          cursor: first.next_cursor,
+        }),
+      );
+      expect(String(second.randuri[0][0]).localeCompare(String(first.randuri[0][0]))).toBeLessThan(
+        0,
+      );
+    });
+
+    it('interogare refuses private, unknown and relation-only fields', async () => {
+      const refused = [
+        { entitate: 'persoane', campuri: ['telefon'] },
+        { entitate: 'persoane', campuri: ['email'] },
+        { entitate: 'utilizatori', campuri: ['email'] },
+        { entitate: 'clienti', campuri: ['persoana_contact'] },
+        { entitate: 'pontaje', campuri: ['persoana.email'] },
+        { entitate: 'pontaje', campuri: ['persoana'] },
+        { entitate: 'pontaje', campuri: ['introdus_de.parola'] },
+        {
+          entitate: 'pontaje',
+          filtre: [{ camp: 'persoana.telefon', operator: 'este_gol', valoare: false }],
+        },
+        { entitate: 'concedii', filtre: [{ camp: 'tip', operator: 'egal', valoare: 'MEDICAL' }] },
+        { entitate: 'jurnal_mcp' },
+      ];
+      for (const args of refused) {
+        const result = await interogare(args);
+        expect({ args, isError: result.isError }).toEqual({ args, isError: true });
+      }
+    });
+
+    it('medical leave never shows, not even in totals', async () => {
+      const rows = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'concedii',
+          campuri: ['tip', 'motiv'],
+          filtre: [
+            { camp: 'persoana_id', operator: 'egal', valoare: FIXTURES.persons.employee1.id },
+          ],
+        }),
+      );
+      expect(rows.randuri.map((row) => row[0])).not.toContain('MEDICAL');
+
+      const totals = payloadOf<TablePayload>(
+        await agregare({ entitate: 'concedii', grupare: [{ camp: 'tip' }] }),
+      );
+      expect(totals.randuri.map((row) => row[0])).not.toContain('MEDICAL');
+    });
+
+    it('agregare sums per group and per month', async () => {
+      const payload = payloadOf<TablePayload>(
+        await agregare({
+          entitate: 'pontaje',
+          filtre: [{ camp: 'activitate.nume', operator: 'egal', valoare: TRACKED_ACTIVITY }],
+          grupare: [{ camp: 'persoana.nume' }, { camp: 'data', perioada: 'luna' }],
+          calcule: [
+            { operatie: 'suma', camp: 'minute' },
+            { operatie: 'numar' },
+            { operatie: 'max', camp: 'data' },
+          ],
+        }),
+      );
+      expect(payload.coloane).toEqual([
+        'persoana.nume',
+        'data:luna',
+        'suma_minute',
+        'numar',
+        'max_data',
+      ]);
+      expect(payload.randuri).toEqual([['EmployeeOne', '2026-11', 480, 1, WORK_DAY]]);
+    });
+
+    it('agregare refuses sums of text and periods on non-dates', async () => {
+      const textSum = await agregare({
+        entitate: 'pontaje',
+        calcule: [{ operatie: 'suma', camp: 'nota' }],
+      });
+      const textPeriod = await agregare({
+        entitate: 'pontaje',
+        grupare: [{ camp: 'nota', perioada: 'luna' }],
+      });
+      expect(textSum.isError).toBe(true);
+      expect(textPeriod.isError).toBe(true);
+    });
+
+    it('soft-deleted rows stay out, through relations and under deleted projects', async () => {
+      const prisma = getTestPrisma();
+      const noticeTitle = 'E2E notice to a deleted account';
+      const taskTitle = 'E2E task on a deleted project';
+      const person = await prisma.person.create({
+        data: { firstName: 'Gone', lastName: 'E2EDeleted', deletedAt: new Date() },
+      });
+      const user = await prisma.user.create({
+        data: {
+          email: 'gone.deleted@e2e.test',
+          passwordHash: `e2e-unused-hash-${randomBytes(8).toString('hex')}`,
+          personId: person.id,
+          deletedAt: new Date(),
+        },
+      });
+      await prisma.notification.create({
+        data: {
+          kind: 'ANNOUNCEMENT',
+          source: 'ADMIN',
+          title: noticeTitle,
+          body: 'E2E',
+          userId: user.id,
+          createdByUserId: FIXTURES.users.admin.id,
+        },
+      });
+      await prisma.task.create({
+        data: {
+          title: taskTitle,
+          projectId: FIXTURES.projects.deleted.id,
+          assigneeUserId: FIXTURES.users.admin.id,
+          createdByUserId: FIXTURES.users.admin.id,
+        },
+      });
+
+      const notice = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'notificari',
+          campuri: ['titlu', 'destinatar.id', 'destinatar.persoana.nume'],
+          filtre: [{ camp: 'titlu', operator: 'egal', valoare: noticeTitle }],
+        }),
+      );
+      expect(notice.randuri).toEqual([[noticeTitle, null, null]]);
+
+      const byDeletedName = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'notificari',
+          campuri: ['id'],
+          filtre: [{ camp: 'destinatar.persoana.nume', operator: 'egal', valoare: 'E2EDeleted' }],
+        }),
+      );
+      expect(byDeletedName.total).toBe(0);
+
+      const tasks = payloadOf<TablePayload>(
+        await interogare({
+          entitate: 'taskuri',
+          campuri: ['titlu'],
+          filtre: [{ camp: 'titlu', operator: 'egal', valoare: taskTitle }],
+        }),
+      );
+      expect(tasks.total).toBe(0);
+    });
+
+    it('no entity returns a private value, and the newly opened ones are there', async () => {
+      // Its own connection: one call per entity would trip the shared rate limit.
+      const { accessToken: sweepToken } = await connect();
+      const texts: string[] = [];
+      for (const entitate of ENTITY_NAMES) {
+        const result = await callTool(app, sweepToken, 'interogare', { entitate, limita: 500 });
+        expect({ entitate, isError: result.isError }).toEqual({ entitate, isError: undefined });
+        texts.push(result.content[0].text);
+      }
+      const people = await callTool(app, sweepToken, 'interogare', {
+        entitate: 'persoane',
+        campuri: ['nume', 'utilizator.rol', 'utilizator.activ', 'functie.nume'],
+      });
+      texts.push(people.content[0].text);
+
+      // `calibrari_progres.ponderi_activitati` is keyed by activity id: data, not a field.
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+      const keys = new Set<string>();
+      texts.forEach((text) => collectKeys(JSON.parse(text), keys));
+      expect([...keys].filter((key) => !ALLOWED_KEYS.has(key) && !uuid.test(key))).toEqual([]);
+
+      const everything = texts.join('\n');
+      for (const secret of Object.values(SECRETS)) {
+        expect(everything).not.toContain(secret);
+      }
+      const users = await getTestPrisma().user.findMany({
+        select: { email: true, passwordHash: true },
+      });
+      for (const user of users) {
+        expect(everything).not.toContain(user.email);
+        expect(everything).not.toContain(user.passwordHash);
+      }
+      for (const opened of [TIMESHEET_NOTE, MANUAL_NOTE, COMPANY_EMAIL, COMPANY_PHONE]) {
+        expect(everything).toContain(opened);
+      }
     });
   });
 

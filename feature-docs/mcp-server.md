@@ -14,7 +14,8 @@ these are the deliberate differences:
 - **Tool results (7.5).** JSON text only, no `structuredContent`: without an output schema
   the second copy only doubled the size of every answer.
 - **Logged arguments.** Stored as sent; replaced by `{ "truncated": true }` when their JSON
-  is longer than 2000 characters.
+  is longer than 20 000 characters (2000 until 2026-12-22, too little for the filter lists
+  of `interogare` and `agregare`).
 - **Revoke confirmation (9.4).** Asked inline in the row ("Da" / "Nu"), like the lookup
   tabs; the web app does not use `window.confirm`.
 - **Refresh retries (6.4).** A refresh token presented again within 60 seconds of its
@@ -53,6 +54,15 @@ these are the deliberate differences:
   2.5. Requests of soft-deleted people and soft-deleted requests are left out; the
   reviewer and review time are not returned. The range check is shared with `pontaj`
   (`parseDayRange`).
+- **All data, through three generic tools (added 2026-12-22).** The customer asked for
+  every piece of data except employees' phones. Maria decided what stays out. Contract in
+  2.5, rules in 2.3. The tools are `structura_date`, `interogare` and `agregare`. They read
+  any entity of `apps/api/src/mcp/mcp-catalog.ts`, the single whitelist, through
+  `McpQueryService`. Every Prisma argument is built from catalog entries, never from
+  caller text, so a field the catalog does not name cannot be selected, filtered,
+  sorted or grouped on. There is no raw SQL. Two existing tools changed too:
+  `concedii` leaves medical leave out, and `pontaj` gained a `nota` column (Q3
+  reversed).
 - **"`typecheck` passes".** `pnpm --filter @fabxpert/api typecheck` already reported 8
   errors in four unrelated test files before this work
   (`pinned-projects-summary`, `project-availability-stream`, `project-role-visibility`,
@@ -153,7 +163,7 @@ Claude  ──HTTPS──▶  https://fabxpert-web.vercel.app/mcp        (Vercel
 |---|---|---|
 | Q1 | Only admins, or employees too? | **Admins only.** |
 | Q2 | "Date on which the piece was ticked" — work day or entry time? | **The work day**: `Timesheet.workDate`. For manual ticks, which have no work day, the day of `AssemblyManualProgress.updatedAt`. |
-| Q3 | Include the free-text timesheet note? | **No.** The customer's original request listed a note on each timesheet row; it is deliberately left out. `Timesheet.notes` is never selected and the `pontaj` tool has no note column. |
+| Q3 | Include the free-text timesheet note? | ~~No.~~ **Yes, since 2026-12-22**: the customer asked for all data and Maria agreed. `pontaj` has a `nota` column and `pontaje.nota` is in the catalog. |
 | Q4 | "No calculations", but they ask for progress %. | **Yes, return it**: the same percentage the app shows — `loadProjectProgress`, rounded **down** to a whole number (the app's `formatProjectProgress` uses `Math.floor`). |
 
 **Still open — Q5, log retention.** How long `mcp_call_logs` rows are kept, and who may
@@ -161,7 +171,12 @@ see them, has not been decided. Until it is: keep every row (no cleanup job) and
 log to admins only. Do not build a retention mechanism; when the answer comes it is a
 separate, small change (a scheduled delete of rows older than the agreed age).
 
-**Still open — Q6, what "no paid overtime" means.** The customer asked that paid overtime
+**Answered 2026-12-22 — Q6 no longer applies.** The customer now wants all data, overtime
+settlements, balances and corrections included (`decontari_ore_suplimentare`,
+`corectii_sold_ore`, `corectii_ore_weekend`). What follows is the earlier text, kept for
+the record.
+
+**Formerly open — Q6, what "no paid overtime" means.** The customer asked that paid overtime
 must not be exposed. To be confirmed with them:
 
 1. *Is our reading right?* The guide assumes it means the **settlement** data — what was
@@ -183,20 +198,37 @@ not compute balances from it.
 
 ### 2.3 Data that must never appear in any tool output
 
-Salaries, paid overtime, national ID numbers, contact details (email,
-phone, addresses, contact person), and the free-text timesheet note (Q3). In practice:
-never select anything from `User.email`, `Person.email`, `Person.phone`, `Timesheet.notes`,
-any `Company` field other than `name`, `Overtime*`, `AccountingExport`,
-`AccountingPresence`. (`LeaveRequest` and its `reason` were on this list until
-2026-12-15; Maria then asked for them — see the `concedii` tool in 2.5.) Also not requested and therefore excluded: `Project.notes`,
-`Project.estimatedHours`, `Project.piecesPerTon`, `Project.weldLengthMeters`.
+Decided by Maria on 2026-12-22, when the customer asked for everything except employees'
+phones. Everything else is readable through the generic tools.
+
+- **Credentials and security data:** `User.passwordHash`, `User.sessionsValidFrom`,
+  `PushSubscription` (keys and user agent), every `Oauth*` model, `McpCallLog`.
+- **Contact details of people:** `Person.phone`, `Person.email`, `User.email`,
+  `Company.contactPerson`, `Company.contactPersonPhone`. A company's own `phone` and
+  `email` are readable.
+- **Medical leave:** `LeaveRequest` rows of type `MEDICAL` do not appear at all: not
+  their type, dates or reason, and not in counts. `concedii` and the `concedii` entity
+  filter them out, and `MEDICAL` is not a value `tip` accepts.
+- **Soft-deleted rows** and `deletedAt` itself stay out, as in the app. This holds through
+  relations too: a soft-deleted row reached by a dotted field reads as `null` and never
+  matches a filter. Rows under a deleted project (its assemblies, ticks and tasks) stay
+  out like the project.
+
+These rules are enforced in one place: an entry is either in `mcp-catalog.ts` or it is
+unreachable. The e2e spec checks the catalog against the Prisma schema and a list of
+private columns and models, then reads every entity and looks for the private values.
+Before 2026-12-22 this list also banned salaries (there are none in the schema), paid
+overtime, `Company` fields other than the name, `Timesheet.notes`, `AccountingExport`,
+`AccountingPresence` and some `Project` columns.
 
 ### 2.4 The wire contract is Romanian (deliberate exception)
 
 Tool names, tool parameter names, tool descriptions and the JSON keys of tool results are
 **Romanian**, because the customer specified them and they are read by the user through
-Claude. They live only in `apps/api/src/mcp/mcp-tools.service.ts` and
-`apps/api/src/mcp/mcp-data.service.ts` as string literals / object keys. Everything else
+Claude. They live only in `apps/api/src/mcp/mcp-tools.service.ts`,
+`apps/api/src/mcp/mcp-data.service.ts`, `apps/api/src/mcp/mcp-query.service.ts` (operators,
+messages, result keys) and `apps/api/src/mcp/mcp-catalog.ts` (entity and field names,
+descriptions) as string literals / object keys. Everything else
 (file names, classes, functions, variables, DB) is English.
 
 ### 2.5 Tool contract
@@ -287,16 +319,17 @@ small:
 
 ```json
 {
-  "coloane": ["data", "persoana", "activitate", "cod_proiect", "minute"],
+  "coloane": ["data", "persoana", "activitate", "cod_proiect", "minute", "nota"],
   "randuri": [
-    ["2026-11-03", "Popescu Ion", "Sudare", "P-2026-014", 480]
+    ["2026-11-03", "Popescu Ion", "Sudare", "P-2026-014", 480, "Am terminat grinzile"]
   ],
   "next_cursor": "300"
 }
 ```
 
 `persoana` is `formatPersonName` (family name first). `activitate` is `null` when the
-timesheet has no activity. There is no note column (decision Q3).
+timesheet has no activity. `nota` is the free text of the timesheet, or `null` (Q3,
+reversed on 2026-12-22).
 
 **`concedii(de_la, pana_la, status?, cursor?)`** — leave requests overlapping the
 interval, both dates inclusive, at most 366 days apart. `status` is one of
@@ -313,13 +346,58 @@ start date, then creation time, then id. Same compact format as `pontaj`:
 }
 ```
 
-`tip` is `ODIHNA`, `MEDICAL`, `NEPLATIT`, `RECUPERARE` or `BLOOD_DONATION`.
+`tip` is `ODIHNA`, `NEPLATIT`, `RECUPERARE` or `BLOOD_DONATION`. Medical leave is left
+out entirely (2.3).
 `zile_lucratoare` is `countInclusiveLeaveDays` (weekends and public holidays left out),
 the number the app shows, or `null` for a `RECUPERARE` taken in hours. `minute` is set
 only for that case (one day); otherwise `null`, meaning whole days. `motiv` is the free text of the request, or
 `null`.
 
-**`activitati()`** — no arguments, no pagination. Not soft-deleted activities, inactive
+**`structura_date(entitate?)`**: without an argument, every entity with its description
+and field names. With `entitate`, each field with `tip` (`text`, `numar_intreg`, `numar`,
+`da_nu`, `valoare_din_lista` with `valori`, `zi (AAAA-LL-ZZ)`, `moment (ISO-8601, UTC)`,
+`json`, `relatie` with the target `entitate`, or `lista`) and `descriere`.
+
+**`interogare(entitate, campuri?, filtre?, ordonare?, limita?, cursor?)`**: rows of one
+entity. `campuri` defaults to every field except relations. A relation's fields are
+named with a dot (`persoana.nume`, `proiect.client.nume`), at most three relations deep.
+A `lista` field (such as `proiecte.functii_vizibile`) comes back as an array. `filtre` is
+a list of `{camp, operator, valoare}` joined by AND. The operators are `egal`,
+`diferit`, `mai_mic`, `mai_mic_sau_egal`, `mai_mare`, `mai_mare_sau_egal`, `in`, `nu_in`,
+`contine` (case-insensitive), `incepe_cu` and `este_gol`, each allowed only on the kinds
+it fits. A day value means the whole day; timestamps also accept an exact ISO moment and
+read days in Romanian time. `ordonare` comes before the entity's unique columns, which
+make paging stable. `limita` is 1–500, default 200. `total` counts every row that passes
+the filters.
+
+```json
+{
+  "entitate": "pontaje",
+  "coloane": ["data", "minute", "persoana.nume", "proiect.cod"],
+  "randuri": [["2026-11-03", 480, "Popescu", "P-2026-014"]],
+  "total": 1,
+  "next_cursor": null
+}
+```
+
+**`agregare(entitate, filtre?, grupare?, calcule?)`**: totals per group, worked out in
+memory over at most 50 000 rows (`AGGREGATE_MAX_ROWS`) and 5 000 groups. More than that
+asks the caller to narrow the filters. `grupare` is a list of `{camp, perioada?}`;
+`perioada` (`zi`, `luna`, `an`) applies to date fields. `calcule` is a list of
+`{operatie, camp?}`: `numar` (rows, or non-null values of `camp`), `suma`, `medie`,
+`min`, `max`. Sums and averages apply to numbers; min and max apply to numbers or dates.
+The default is a single `numar`. Groups are sorted by their keys, nulls last.
+
+```json
+{
+  "entitate": "pontaje",
+  "coloane": ["persoana.nume", "data:luna", "suma_minute"],
+  "randuri": [["Popescu", "2026-11", 9600]],
+  "randuri_analizate": 20
+}
+```
+
+**`activitati()`**: no arguments, no pagination. Not soft-deleted activities, inactive
 ones included. Order: name.
 
 ```json
@@ -2498,10 +2576,12 @@ login `next` filter.
 - [x] The consent page never navigates to a URL that did not come from the API.
 - [x] `/oauth/authorize` is served with `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 - [x] The login `next` parameter only accepts paths starting with `/oauth/authorize?`.
-- [x] The four tools use explicit `select`s; the whitelist test (case 28) passes.
-- [x] `Timesheet.notes` is not selected anywhere in `apps/api/src/mcp/`.
+- [x] The tools use explicit `select`s. The generic ones build them only from
+      `mcp-catalog.ts`. The whitelist tests pass, including the catalog-against-schema
+      check and the sweep over every entity.
+- [x] No private column of 2.3 is in the catalog, and medical leave never appears.
 - [x] Every tool call writes a `mcp_call_logs` row before returning data.
-- [x] `tools/list` returns exactly four tools, all `readOnlyHint: true`.
+- [x] `tools/list` returns exactly eight tools, all `readOnlyHint: true`.
 
 ---
 

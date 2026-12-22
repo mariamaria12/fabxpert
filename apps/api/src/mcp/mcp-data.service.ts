@@ -256,7 +256,7 @@ export class McpDataService {
       select: {
         workDate: true,
         durationMinutes: true,
-        // `notes` is left out on purpose: free text people wrote for each other.
+        notes: true,
         person: { select: { firstName: true, lastName: true } },
         activity: { select: { name: true } },
         project: { select: { code: true } },
@@ -267,20 +267,24 @@ export class McpDataService {
     return {
       rowCount: page.length,
       payload: {
-        coloane: ['data', 'persoana', 'activitate', 'cod_proiect', 'minute'],
+        coloane: ['data', 'persoana', 'activitate', 'cod_proiect', 'minute', 'nota'],
         randuri: page.map((row) => [
           workDateToDayKey(row.workDate),
           formatPersonName(row.person),
           row.activity?.name ?? null,
           row.project.code,
           row.durationMinutes,
+          row.notes,
         ]),
         next_cursor: nextCursor(offset, TIMESHEET_PAGE_SIZE, rows.length > TIMESHEET_PAGE_SIZE),
       },
     };
   }
 
-  /** Leave requests overlapping a range of days, both ends included. */
+  /**
+   * Leave requests overlapping a range of days, both ends included. Medical
+   * leave is health data and never leaves FabXpert.
+   */
   async listLeaveRequests(
     from: string,
     to: string,
@@ -295,6 +299,7 @@ export class McpDataService {
         ...notDeleted(),
         person: notDeleted(),
         ...(status ? { status } : {}),
+        type: { not: 'MEDICAL' },
         startDate: { lt: endExclusive },
         endDate: { gte: fromDate },
       },

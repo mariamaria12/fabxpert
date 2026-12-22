@@ -5,6 +5,7 @@ import { McpAdminController } from './mcp-admin.controller';
 import { McpAdminService } from './mcp-admin.service';
 import { McpAuthGuard } from './mcp-auth.guard';
 import { McpDataService } from './mcp-data.service';
+import { McpQueryService } from './mcp-query.service';
 import { McpRateLimiter } from './mcp-rate-limiter.service';
 import { McpToolsService } from './mcp-tools.service';
 import { McpController } from './mcp.controller';
@@ -28,6 +29,7 @@ import { OauthService } from './oauth/oauth.service';
     McpAuthGuard,
     McpToolsService,
     McpDataService,
+    McpQueryService,
     McpRateLimiter,
     McpAdminService,
   ],

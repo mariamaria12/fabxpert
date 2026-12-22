@@ -4,7 +4,17 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { McpCallOutcome, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
+import { ENTITY_NAMES } from './mcp-catalog';
 import { McpDataService, McpToolInputError, type McpToolData } from './mcp-data.service';
+import {
+  AGGREGATE_MAX_ROWS,
+  AGGREGATE_OPERATIONS,
+  FILTER_OPERATORS,
+  McpQueryService,
+  PERIODS,
+  QUERY_DEFAULT_LIMIT,
+  QUERY_MAX_LIMIT,
+} from './mcp-query.service';
 import { McpRateLimiter } from './mcp-rate-limiter.service';
 import type { McpPrincipal } from './oauth/oauth.service';
 
@@ -20,12 +30,46 @@ type Tool = {
 };
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
-const MAX_LOGGED_ARGUMENTS_LENGTH = 2000;
+// Room for a generic query with long filter lists, so the log still says what was read.
+const MAX_LOGGED_ARGUMENTS_LENGTH = 20_000;
 const MAX_LOGGED_TOOL_NAME_LENGTH = 100;
 const PAGINATION_HINT =
   'Rezultatul e paginat: dacă next_cursor nu e null, apelează din nou cu cursor = next_cursor.';
 
 const cursorArgument = z.string().optional().describe('next_cursor din răspunsul anterior.');
+
+const entityArgument = z
+  .enum(ENTITY_NAMES)
+  .describe('Entitatea citită. Câmpurile fiecăreia sunt în structura_date.');
+
+const filtersArgument = z
+  .array(
+    z.object({
+      camp: z.string().min(1).max(200).describe('Câmpul, de ex. „data” sau „persoana.nume”.'),
+      operator: z.enum(FILTER_OPERATORS),
+      valoare: z
+        .union([
+          z.string().max(1000),
+          z.number(),
+          z.boolean(),
+          z.array(z.union([z.string().max(1000), z.number()])).max(500),
+        ])
+        .optional()
+        .describe(
+          'Valoarea comparată. Datele se dau ca AAAA-LL-ZZ și înseamnă toată ziua. ' +
+            '„in”/„nu_in” cer o listă; „este_gol” cere true sau false.',
+        ),
+    }),
+  )
+  .max(30)
+  .optional()
+  .describe('Condiții legate prin ȘI.');
+
+const QUERY_TOOLS_HINT =
+  'Câmpurile unei relații se cer cu punct: „persoana.nume”, „proiect.client.nume” (cel mult 3 ' +
+  'niveluri). Nu sunt disponibile deloc: telefoanele și e-mailurile angajaților, persoana de ' +
+  'contact a clienților și telefonul ei, concediile medicale, datele de autentificare. Rândurile ' +
+  'șterse din aplicație nu apar.';
 
 function defineTool<Input extends z.ZodObject>(definition: {
   name: string;
@@ -81,6 +125,7 @@ export class McpToolsService {
     private readonly prisma: PrismaService,
     private readonly rateLimiter: McpRateLimiter,
     data: McpDataService,
+    query: McpQueryService,
   ) {
     this.tools = [
       defineTool({
@@ -124,7 +169,7 @@ export class McpToolsService {
           'Pontajele dintr-un interval de zile lucrate (ambele capete incluse, cel mult 92 de ' +
           'zile). Format compact: „coloane” dă numele coloanelor o singură dată, iar fiecare ' +
           'element din „randuri” este un rând cu valorile în aceeași ordine. „minute” este ' +
-          'durata lucrată, în minute; „activitate” poate fi null. ' +
+          'durata lucrată, în minute; „activitate” și „nota” (textul scris la pontaj) pot fi null. ' +
           PAGINATION_HINT,
         input: z.object({
           de_la: z.string().describe('Prima zi, în formatul AAAA-LL-ZZ.'),
@@ -140,7 +185,8 @@ export class McpToolsService {
           'Cererile de concediu care se suprapun cu un interval de zile (ambele capete ' +
           'incluse, cel mult 366 de zile). Format compact, ca la pontaj: „coloane” dă numele ' +
           'coloanelor o singură dată, iar „randuri” are valorile în aceeași ordine. „tip” este ' +
-          'ODIHNA, MEDICAL, NEPLATIT, RECUPERARE sau BLOOD_DONATION (donare de sânge). ' +
+          'ODIHNA, NEPLATIT, RECUPERARE sau BLOOD_DONATION (donare de sânge). Concediile ' +
+          'medicale nu sunt disponibile și nu apar deloc. ' +
           '„status” este IN_ASTEPTARE, APROBAT sau RESPINS. „zile_lucratoare” numără zilele ' +
           'dintre de_la și pana_la fără weekend și sărbători legale. „minute” are valoare doar ' +
           'la o RECUPERARE luată pe ore (o singură zi), iar atunci „zile_lucratoare” e null; ' +
@@ -165,6 +211,93 @@ export class McpToolsService {
           'este activă.',
         input: z.object({}),
         load: () => data.listActivities(),
+      }),
+      defineTool({
+        name: 'structura_date',
+        title: 'Structura datelor',
+        description:
+          'Ce entități și câmpuri se pot citi cu interogare și agregare. Fără argument: lista ' +
+          'entităților, cu descriere și numele câmpurilor. Cu „entitate”: fiecare câmp cu tipul, ' +
+          'valorile permise și descrierea. Apelează-l înainte de prima interogare pe o entitate. ' +
+          QUERY_TOOLS_HINT,
+        input: z.object({ entitate: entityArgument.optional() }),
+        load: async (args) => query.describe(args.entitate),
+      }),
+      defineTool({
+        name: 'interogare',
+        title: 'Interogare',
+        description:
+          'Citește rânduri din orice entitate din structura_date, cu filtre, ordonare și ' +
+          'paginare. Format compact: „coloane” o singură dată, „randuri” cu valorile în aceeași ' +
+          'ordine; „total” e numărul tuturor rândurilor care trec de filtre. Fără „campuri” ' +
+          `întoarce toate câmpurile entității, fără relații. ${QUERY_TOOLS_HINT} ` +
+          'Pentru totaluri și sume pe grupuri folosește agregare, nu aduna pagini. ' +
+          PAGINATION_HINT,
+        input: z.object({
+          entitate: entityArgument,
+          campuri: z
+            .array(z.string().min(1).max(200))
+            .max(60)
+            .optional()
+            .describe('Câmpurile întoarse, în ordine.'),
+          filtre: filtersArgument,
+          ordonare: z
+            .array(
+              z.object({
+                camp: z.string().min(1).max(200),
+                directie: z.enum(['asc', 'desc']).optional(),
+              }),
+            )
+            .max(5)
+            .optional()
+            .describe('Ordinea rândurilor; implicit cea a id-ului.'),
+          limita: z
+            .number()
+            .int()
+            .min(1)
+            .max(QUERY_MAX_LIMIT)
+            .optional()
+            .describe(`Rânduri pe pagină, implicit ${QUERY_DEFAULT_LIMIT}.`),
+          cursor: cursorArgument,
+        }),
+        load: (args) => query.query(args),
+      }),
+      defineTool({
+        name: 'agregare',
+        title: 'Agregare',
+        description:
+          'Totaluri pe grupuri pentru orice entitate din structura_date: număr de rânduri, ' +
+          'sumă, medie, minim și maxim, grupate după câmpuri (și relații, cu punct). Câmpurile ' +
+          'de tip dată se pot grupa pe „zi”, „luna” sau „an”. Exemplu, orele pe persoană și lună: ' +
+          'entitate „pontaje”, grupare [{camp: „persoana.nume”}, {camp: „persoana.prenume”}, ' +
+          '{camp: „data”, perioada: „luna”}], calcule [{operatie: „suma”, camp: „minute”}]. ' +
+          `Citește cel mult ${AGGREGATE_MAX_ROWS} de rânduri; peste asta cere filtre mai strânse. ` +
+          QUERY_TOOLS_HINT,
+        input: z.object({
+          entitate: entityArgument,
+          filtre: filtersArgument,
+          grupare: z
+            .array(
+              z.object({
+                camp: z.string().min(1).max(200),
+                perioada: z.enum(PERIODS).optional(),
+              }),
+            )
+            .max(6)
+            .optional()
+            .describe('Câmpurile după care se grupează; fără ele, un singur total.'),
+          calcule: z
+            .array(
+              z.object({
+                operatie: z.enum(AGGREGATE_OPERATIONS),
+                camp: z.string().min(1).max(200).optional(),
+              }),
+            )
+            .max(10)
+            .optional()
+            .describe('Ce se calculează pe fiecare grup; implicit numărul de rânduri.'),
+        }),
+        load: (args) => query.aggregate(args),
       }),
     ];
   }
