@@ -184,18 +184,21 @@ function toProjectDto(
   compact?: false,
   assembliesWithoutWeight?: number,
   progressPercent?: number | null,
+  loggedMinutes?: number,
 ): ProjectDto;
 function toProjectDto(
   project: ProjectListRow,
   compact: true,
   assembliesWithoutWeight?: number,
   progressPercent?: number | null,
+  loggedMinutes?: number,
 ): ProjectDto;
 function toProjectDto(
   project: ProjectWithRelations | ProjectListRow,
   compact = false,
   assembliesWithoutWeight = 0,
   progressPercent: number | null = null,
+  loggedMinutes = 0,
 ): ProjectDto {
   return {
     id: project.id,
@@ -222,10 +225,60 @@ function toProjectDto(
     assemblyCount: project._count.assemblies,
     assembliesWithoutWeight,
     progressPercent,
+    loggedMinutes,
     untrackedActivityIds: project.untrackedActivities.map((row) => row.activityId),
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   };
+}
+
+/**
+ * Accented Latin letters and the plain letter each folds to, capitals too —
+ * Romanian (both cedilla and comma ș/ț) plus the ones client names bring in
+ * (Hungarian, German, Czech…). The SQL side and the search use this same table.
+ */
+const ACCENT_FOLDS: ReadonlyArray<readonly [string, string]> = [
+  ['áàâäãåăąā', 'a'],
+  ['çćč', 'c'],
+  ['ďđ', 'd'],
+  ['éèêëěęē', 'e'],
+  ['íìîïī', 'i'],
+  ['ľĺł', 'l'],
+  ['ňńñ', 'n'],
+  ['óòôöõőøō', 'o'],
+  ['řŕ', 'r'],
+  ['šśşș', 's'],
+  ['ťţț', 't'],
+  ['úùûüűůū', 'u'],
+  ['ýÿ', 'y'],
+  ['žźż', 'z'],
+];
+const ACCENT_FOLD_BY_CHAR = new Map(
+  ACCENT_FOLDS.flatMap(([accented, plain]) =>
+    [...accented].flatMap((char) => [
+      [char, plain] as const,
+      [char.toUpperCase(), plain.toUpperCase()] as const,
+    ]),
+  ),
+);
+const DIACRITICS_FROM = [...ACCENT_FOLD_BY_CHAR.keys()].join('');
+const DIACRITICS_TO = [...ACCENT_FOLD_BY_CHAR.values()].join('');
+
+function foldedColumn(column: string): Prisma.Sql {
+  return Prisma.sql`lower(translate(${Prisma.raw(column)}, ${DIACRITICS_FROM}, ${DIACRITICS_TO}))`;
+}
+
+/** The search as the folded columns hold text: the same table, then lower case. */
+function foldSearch(search: string): string {
+  return [...search.normalize('NFC')]
+    .map((char) => ACCENT_FOLD_BY_CHAR.get(char) ?? char)
+    .join('')
+    .toLowerCase()
+    .trim();
+}
+
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 function buildProjectOrderBy(
@@ -312,11 +365,7 @@ export class ProjectService {
     }
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { code: { contains: search, mode: 'insensitive' } },
-        { company: { name: { contains: search, mode: 'insensitive' } } },
-      ];
+      pushAndClause(where, { id: { in: await this.findIdsMatchingSearch(search) } });
     }
 
     const include = compact ? projectCompanyInclude : projectInclude;
@@ -337,18 +386,31 @@ export class ProjectService {
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     const rowIds = rows.map((row) => row.id);
-    const [withoutWeight, progress] = await Promise.all([
+    const [withoutWeight, progress, logged] = await Promise.all([
       this.countAssembliesWithoutWeight(rowIds),
       loadProjectProgress(this.prisma, rowIds),
+      this.loadLoggedMinutes(rowIds),
     ]);
 
     return {
       data: compact
         ? (rows as ProjectListRow[]).map((row) =>
-            toProjectDto(row, true, withoutWeight.get(row.id), progress.get(row.id) ?? null),
+            toProjectDto(
+              row,
+              true,
+              withoutWeight.get(row.id),
+              progress.get(row.id) ?? null,
+              logged.get(row.id),
+            ),
           )
         : (rows as ProjectWithRelations[]).map((row) =>
-            toProjectDto(row, false, withoutWeight.get(row.id), progress.get(row.id) ?? null),
+            toProjectDto(
+              row,
+              false,
+              withoutWeight.get(row.id),
+              progress.get(row.id) ?? null,
+              logged.get(row.id),
+            ),
           ),
       meta: { page, pageSize, total, totalPages },
     };
@@ -362,11 +424,18 @@ export class ProjectService {
     if (!project) {
       throw new NotFoundException(`Project with id ${id} not found`);
     }
-    const [withoutWeight, progress] = await Promise.all([
+    const [withoutWeight, progress, logged] = await Promise.all([
       this.countAssembliesWithoutWeight([id]),
       loadProjectProgress(this.prisma, [id]),
+      this.loadLoggedMinutes([id]),
     ]);
-    return toProjectDto(project, false, withoutWeight.get(id), progress.get(id) ?? null);
+    return toProjectDto(
+      project,
+      false,
+      withoutWeight.get(id),
+      progress.get(id) ?? null,
+      logged.get(id),
+    );
   }
 
   /**
@@ -650,7 +719,13 @@ export class ProjectService {
         ? ((await loadProjectProgress(this.prisma, [id])).get(id) ?? null)
         : existing.progressPercent;
 
-      return toProjectDto(project, false, existing.assembliesWithoutWeight, progressPercent);
+      return toProjectDto(
+        project,
+        false,
+        existing.assembliesWithoutWeight,
+        progressPercent,
+        existing.loggedMinutes,
+      );
     } catch (error) {
       return this.handleUniqueViolation(error, input.code);
     }
@@ -837,6 +912,47 @@ export class ProjectService {
    * the code is refused, but the answer names that project instead of one
    * nobody can find in the lists.
    */
+  /**
+   * Minutes logged on each project, all time — the same total as the panou
+   * card: deleted entries and entries of deleted people left out.
+   */
+  private async loadLoggedMinutes(projectIds: string[]): Promise<Map<string, number>> {
+    if (projectIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.$queryRaw<{ projectId: string; minutes: number }[]>`
+      SELECT t."projectId" AS "projectId", SUM(t."durationMinutes")::int AS minutes
+      FROM timesheets t
+      JOIN persons pe ON pe.id = t."personId" AND pe."deletedAt" IS NULL
+      WHERE t."deletedAt" IS NULL
+        AND t."projectId" IN (${Prisma.join(projectIds)})
+      GROUP BY t."projectId"
+    `;
+    return new Map(rows.map((row) => [row.projectId, row.minutes]));
+  }
+
+  /**
+   * Projects whose folder name, shown name (denumirea lucrării), code or client
+   * contains the search, case and diacritics aside: "inchideri" finds
+   * "Închideri și bordaje", "stație" finds "Statie_Epurare".
+   */
+  private async findIdsMatchingSearch(search: string): Promise<string[]> {
+    const pattern = `%${escapeLike(foldSearch(search))}%`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT p.id
+      FROM projects p
+      JOIN companies c ON c.id = p."companyId"
+      WHERE p."deletedAt" IS NULL
+        AND (
+          ${foldedColumn('p.name')} LIKE ${pattern}
+          OR ${foldedColumn('p."denumireLucrare"')} LIKE ${pattern}
+          OR ${foldedColumn('p.code')} LIKE ${pattern}
+          OR ${foldedColumn('c.name')} LIKE ${pattern}
+        )
+    `;
+    return rows.map((row) => row.id);
+  }
+
   private async handleUniqueViolation(error: unknown, code?: string): Promise<never> {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

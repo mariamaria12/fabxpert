@@ -44,6 +44,7 @@ import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { panouPathFromProjectEditReturn } from '@/utils/projectEditNavigation';
 import { STATUS_FILTER_OPTIONS } from '@/utils/projectStatusFilter';
 import { replaceById } from '@/utils/replaceById';
+import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { formatProjectEstimatedHours } from '@/utils/projectEstimatedHours';
 import { formatProjectWeight } from '@/utils/projectWeight';
 import { formatProjectWeldLength } from '@/utils/projectWeldLength';
@@ -322,6 +323,15 @@ export default function ProjectsPage() {
           row.estimatedHours === null
             ? nullableCell(null)
             : formatProjectEstimatedHours(row.estimatedHours),
+      },
+      {
+        // Summed on the server per page, so it has no sort.
+        key: 'loggedMinutes',
+        header: 'Ore logate',
+        width: '110px',
+        className: 'text-right tabular-nums text-text-secondary',
+        render: (row) =>
+          row.loggedMinutes === 0 ? nullableCell(null) : formatDurationMinutes(row.loggedMinutes),
       },
       {
         // Full template name — key differs from the DTO field so the stored

@@ -45,6 +45,18 @@ describe('assemblyListWeight', () => {
 });
 
 describe('projectProgressPercent', () => {
+  it('shows a finished list as 100% despite float noise', () => {
+    // Shares from weights 1:4:1 add up to 0.9999999999999999 in floats, and a
+    // done total summed in another order sits a hair under the list total.
+    const percent = projectProgressPercent({
+      doneEquivalentKgByActivity: { a: 1490.6990291262134, b: 1490.6990291262134, c: 1490.6990291262134 },
+      totalEquivalentKg: 1490.6990291262136,
+      activityShares: { a: 1 / 6, b: 4 / 6, c: 1 / 6 },
+    });
+    assert.equal(percent, 100);
+    assert.equal(formatProjectProgress(percent ?? 0), '100%');
+  });
+
   it('weighs each activity by its share', () => {
     const percent = projectProgressPercent({
       doneEquivalentKgByActivity: { weld: 100, paint: 0 },

@@ -13,6 +13,7 @@ import { AssemblyIcon } from '@/components/AssemblyIcon';
 import { FinisajBadge } from '@/components/FinisajBadge';
 import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { ProjectTasksLink } from '@/components/ProjectTasksLink';
+import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { formatProjectEstimatedHours } from '@/utils/projectEstimatedHours';
 import { formatProjectWeight } from '@/utils/projectWeight';
 import { formatProjectWeldLength } from '@/utils/projectWeldLength';
@@ -191,6 +192,15 @@ function ProjectDetailsRow({
                 ) : (
                   <span className="tabular-nums">
                     {formatProjectEstimatedHours(project.estimatedHours)}
+                  </span>
+                )}
+              </Field>
+              <Field icon={<TablerIcon name="ti-clock-check" />} label="Ore logate">
+                {project.loggedMinutes === 0 ? (
+                  <Empty />
+                ) : (
+                  <span className="tabular-nums">
+                    {formatDurationMinutes(project.loggedMinutes)}
                   </span>
                 )}
               </Field>

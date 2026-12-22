@@ -116,8 +116,13 @@ export function projectProgressPercent({
       total + activityShares[id] * Math.min(1, (doneEquivalentKgByActivity[id] ?? 0) / totalEquivalentKg),
     0,
   );
-  return Math.min(100, Math.max(0, done * 100));
+  // Sums of float kilograms and shares land a hair off: a finished list comes
+  // out at 99.9999…, which the rounded-down display shows as 99%. Trim the noise.
+  const percent = Math.round(done * 100 * PERCENT_PRECISION) / PERCENT_PRECISION;
+  return Math.min(100, Math.max(0, percent));
 }
+
+const PERCENT_PRECISION = 1e6;
 
 /** Rounded down, so a project is never shown as done before it is. */
 export function formatProjectProgress(percent: number): string {

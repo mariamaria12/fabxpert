@@ -225,6 +225,8 @@ export type ProjectDto = {
   assembliesWithoutWeight: number;
   /** Progress on the assembly list, 0–100 (see projectProgressPercent). Null without a list. */
   progressPercent: number | null;
+  /** Minutes logged on the project, all time, as the panou card counts them. */
+  loggedMinutes: number;
   /**
    * Activities that track assemblies elsewhere but not on this project: logged
    * with hours only and left out of the progress. Empty on list rows.
