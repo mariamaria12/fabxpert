@@ -17,7 +17,8 @@ import {
 import { getProjectFormEmployeeRoles } from '@/utils/projectFormLookups';
 import { VISIBILITY_EVERYONE_VALUE } from '@/utils/projectStatusFilter';
 
-const searchInputClassName =
+/** Shared with search fields that sit outside the full filter row. */
+export const projectSearchInputClassName =
   'w-full rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 const READY_FOR_EXECUTION_OPTIONS: SearchableSelectOption[] = [
@@ -131,7 +132,7 @@ export function ProjectListFilters({
             onChange={(event) => search.onChange(event.target.value)}
             placeholder={search.placeholder ?? 'Caută după denumire, cod sau client...'}
             aria-label={search['aria-label'] ?? 'Caută după denumire, cod sau client'}
-            className={searchInputClassName}
+            className={projectSearchInputClassName}
             {...searchAutofill}
           />
         </div>

@@ -16,6 +16,9 @@ export const TIMESHEET_LIST_LINK_PARAMS = [
 /** The panou's address — the home page. */
 export const PANOU_PATH = '/';
 
+/** The Proiecte list, whose rows open the same project card as the panou. */
+export const PROJECTS_PATH = '/projects';
+
 /** The periods a link can name outright; a custom one travels as `from` and `to`. */
 const NAMED_PERIOD_KINDS = ['today', 'yesterday', 'week', 'month'] as const;
 

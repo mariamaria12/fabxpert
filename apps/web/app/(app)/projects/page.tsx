@@ -52,11 +52,20 @@ import {
   ProjectRoleColorsProvider,
   ProjectVisibleForCell,
 } from '../panou/panouProjectVisibility';
+import { ProjectBreakdownRow } from '../panou/ProjectBreakdownRow';
+import { ProjectPinButton } from '../panou/ProjectPinButton';
+import {
+  clearPanouReturnPoint,
+  readPanouReturnPoint,
+  useScrollToReturnProject,
+  type ProjectListReturnState,
+} from '../panou/panouReturnPoint';
 import { ProjectReportPanel } from '../reports/ProjectReportPanel';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-// IN_PRODUCTIE first, then the rest of the workflow, FINALIZAT last — each by start date.
+// IN_PRODUCTIE first, then the rest of the workflow by start date, then FINALIZAT
+// newest-finished first — the order of the panou's completed table.
 const DEFAULT_SORT_BY: ProjectListSortBy = 'statusPriority';
 const DEFAULT_SORT_ORDER: SortOrder = 'asc';
 
@@ -98,24 +107,50 @@ type PanelState =
 export default function ProjectsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Back from the pontaje opened from a row: that row, open, on its page, with
+  // the search, filters and sort the list had.
+  const [returnPoint] = useState(() => {
+    const point = readPanouReturnPoint();
+    return point?.source === 'projects' ? point : null;
+  });
+  const returnProjectId = returnPoint?.projectId ?? null;
+  const returnedList = returnPoint?.list;
+  const [page, setPage] = useState(returnPoint?.page ?? 1);
+  const [searchInput, setSearchInput] = useState(returnedList?.search ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(returnedList?.search ?? '');
   const [projects, setProjects] = useState<ProjectDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelState>({ open: false });
   const [reportProjectId, setReportProjectId] = useOpenReportParam();
-  const [sortBy, setSortBy] = useState<ProjectListSortBy>(DEFAULT_SORT_BY);
-  const [sortOrder, setSortOrder] = useState<SortOrder>(DEFAULT_SORT_ORDER);
-  const [statusFilters, setStatusFilters] = useState<ProjectStatus[]>([]);
-  const [visibilityFilters, setVisibilityFilters] = useState<string[]>([]);
-  const [readyForExecution, setReadyForExecution] = useState<boolean | null>(null);
+  const [sortBy, setSortBy] = useState<ProjectListSortBy>(
+    returnedList?.sortBy ?? DEFAULT_SORT_BY,
+  );
+  const [sortOrder, setSortOrder] = useState<SortOrder>(
+    returnedList?.sortOrder ?? DEFAULT_SORT_ORDER,
+  );
+  const [statusFilters, setStatusFilters] = useState<ProjectStatus[]>(
+    returnedList?.statuses ?? [],
+  );
+  const [visibilityFilters, setVisibilityFilters] = useState<string[]>(
+    returnedList?.visibleFor ?? [],
+  );
+  const [readyForExecution, setReadyForExecution] = useState<boolean | null>(
+    returnedList?.readyForExecution ?? null,
+  );
   const [view, setView] = useViewPreference('projects-list', TABLE_DETAILS_VIEW_IDS, 'table');
   const isMobile = useIsMobile();
   // Phones show the toggle next to "Proiect nou", so the filter bar is controlled here.
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  // Open when Back brought a search or filter along, so what narrows the list shows.
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(
+    Boolean(
+      returnedList?.search ||
+        returnedList?.statuses ||
+        returnedList?.visibleFor ||
+        returnedList?.readyForExecution !== undefined,
+    ),
+  );
   const deepLinkEditId = searchParams.get('edit');
   const returnTarget = searchParams.get('return');
 
@@ -151,8 +186,27 @@ export default function ProjectsPage() {
   }, [searchInput]);
 
   useEffect(() => {
+    if (returnPoint) {
+      clearPanouReturnPoint();
+    }
+  }, [returnPoint]);
+
+  // Only when a filter really changes: the page may have been restored from
+  // where Back returned to, and a mount (twice, in dev) must not undo that.
+  const filterKey = JSON.stringify([
+    debouncedSearch,
+    statusFilters,
+    visibilityFilters,
+    readyForExecution,
+  ]);
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) {
+      return;
+    }
+    lastFilterKey.current = filterKey;
     setPage(1);
-  }, [debouncedSearch, statusFilters, visibilityFilters, readyForExecution]);
+  }, [filterKey]);
 
   const clearDeepLinkParams = useCallback(() => {
     if (!deepLinkEditId && !returnTarget) {
@@ -174,8 +228,22 @@ export default function ProjectsPage() {
     [clearDeepLinkParams],
   );
 
+  const handlePinToggled = useCallback((updated: ProjectDto) => {
+    setProjects((current) => replaceById(current, updated));
+  }, []);
+
   const projectColumns = useMemo((): DataTableColumn<ProjectDto>[] => {
     return [
+      {
+        // As on the panou, only unfinished projects can be pinned there.
+        key: 'pin',
+        header: '',
+        width: '44px',
+        render: (row) =>
+          row.status === 'FINALIZAT' ? null : (
+            <ProjectPinButton project={row} onToggled={handlePinToggled} />
+          ),
+      },
       {
         key: 'code',
         header: 'Cod',
@@ -341,7 +409,17 @@ export default function ProjectsPage() {
       },
       projectActionsColumn(openEdit, setReportProjectId),
     ];
-  }, [openEdit, setReportProjectId]);
+  }, [handlePinToggled, openEdit, setReportProjectId]);
+
+  // What a card writes into Back from the pontaje: the list as it is shown now.
+  const listState = useMemo((): ProjectListReturnState => ({
+    search: debouncedSearch || undefined,
+    statuses: statusFilters.length > 0 ? statusFilters : undefined,
+    visibleFor: visibilityFilters.length > 0 ? visibilityFilters : undefined,
+    readyForExecution: readyForExecution ?? undefined,
+    sortBy,
+    sortOrder,
+  }), [debouncedSearch, statusFilters, visibilityFilters, readyForExecution, sortBy, sortOrder]);
 
   const loadSeqRef = useRef(0);
   const loadProjects = useCallback(async () => {
@@ -350,6 +428,7 @@ export default function ProjectsPage() {
     // A filter change fires a load and then resets the page, which fires
     // another; only the latest may fill the table.
     const seq = ++loadSeqRef.current;
+    let keepLoadingForPageClamp = false;
 
     try {
       const response = await listProjects({
@@ -368,6 +447,13 @@ export default function ProjectsPage() {
       if (seq !== loadSeqRef.current) {
         return;
       }
+      // The page Back restored can be past the end by now (projects finished or
+      // deleted since); the first page is shown instead of an empty one.
+      if (response.data.length === 0 && response.meta.total > 0 && page > 1) {
+        keepLoadingForPageClamp = true;
+        setPage(1);
+        return;
+      }
       setProjects(response.data);
       setTotal(response.meta.total);
     } catch (caught) {
@@ -375,7 +461,7 @@ export default function ProjectsPage() {
         setError(apiErrorToastMessage(caught));
       }
     } finally {
-      if (seq === loadSeqRef.current) {
+      if (seq === loadSeqRef.current && !keepLoadingForPageClamp) {
         setLoading(false);
       }
     }
@@ -392,6 +478,18 @@ export default function ProjectsPage() {
   useEffect(() => {
     void loadProjects();
   }, [loadProjects]);
+
+  useScrollToReturnProject(
+    () =>
+      returnProjectId
+        ? document.querySelector(
+            view === 'details'
+              ? `li[data-project-id="${CSS.escape(returnProjectId)}"]`
+              : `tr[data-row-key="${CSS.escape(returnProjectId)}"]`,
+          )
+        : null,
+    !loading && projects.length > 0,
+  );
 
   function handleSortChange(nextSortBy: string, nextSortOrder: SortOrder) {
     setSortBy(nextSortBy as ProjectListSortBy);
@@ -522,11 +620,29 @@ export default function ProjectsPage() {
             <ProjectDetailsList
               projects={projects}
               loading={loading}
+              defaultExpandedIds={returnProjectId ? [returnProjectId] : undefined}
               renderActions={(project) => (
-                <ProjectRowActions
-                  project={project}
-                  onEdit={openEdit}
-                  onOpenReport={setReportProjectId}
+                <>
+                  {project.status !== 'FINALIZAT' && (
+                    <ProjectPinButton project={project} onToggled={handlePinToggled} />
+                  )}
+                  <ProjectRowActions
+                    project={project}
+                    onEdit={openEdit}
+                    onOpenReport={setReportProjectId}
+                  />
+                </>
+              )}
+              renderExpanded={(project) => (
+                <ProjectBreakdownRow
+                  projectId={project.id}
+                  updatedAt={project.updatedAt}
+                  source="projects"
+                  page={page}
+                  list={listState}
+                  onEdit={() => openEdit(project)}
+                  onOpenReport={() => setReportProjectId(project.id)}
+                  activitiesOnly
                 />
               )}
             />
@@ -541,6 +657,19 @@ export default function ProjectsPage() {
               sortBy={sortBy}
               sortOrder={sortOrder}
               onSortChange={handleSortChange}
+              defaultExpandedKeys={returnProjectId ? [returnProjectId] : undefined}
+              expandedRowFitsViewport
+              renderExpandedRow={(row) => (
+                <ProjectBreakdownRow
+                  projectId={row.id}
+                  updatedAt={row.updatedAt}
+                  source="projects"
+                  page={page}
+                  list={listState}
+                  onEdit={() => openEdit(row)}
+                  onOpenReport={() => setReportProjectId(row.id)}
+                />
+              )}
             />
           )}
           {!loading && total > 0 && (

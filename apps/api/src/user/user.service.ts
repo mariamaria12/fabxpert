@@ -193,10 +193,11 @@ export class UserService {
           where: { personId: input.personId, deletedAt: { not: null } },
           select: { id: true },
         });
+        // Tokens issued before the deletion must not count again on the same id.
         return deleted
           ? tx.user.update({
               where: { id: deleted.id },
-              data: { ...fields, deletedAt: null },
+              data: { ...fields, deletedAt: null, sessionsValidFrom: new Date() },
               select: userSelect,
             })
           : tx.user.create({

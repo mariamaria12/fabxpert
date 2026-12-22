@@ -33,7 +33,11 @@ import {
 import { FinisajBadge } from '@/components/FinisajBadge';
 import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { Pagination } from '@/components/Pagination';
-import { ProjectListFilters } from '@/components/ProjectListFilters';
+import {
+  ProjectListFilters,
+  projectSearchInputClassName,
+} from '@/components/ProjectListFilters';
+import { useSearchAutofillProps } from '@/components/inputAutofill';
 import {
   TABLE_DETAILS_VIEW_IDS,
   TABLE_DETAILS_VIEWS,
@@ -67,7 +71,7 @@ import { ProjectRoleColorsProvider, ProjectVisibleForCell } from './panouProject
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-// IN_PRODUCTIE first, then the rest of the workflow, FINALIZAT last — each by start date.
+// IN_PRODUCTIE first, then the rest of the workflow by start date, FINALIZAT last.
 const DEFAULT_SORT_BY: ProjectListSortBy = 'statusPriority';
 const DEFAULT_SORT_ORDER: SortOrder = 'asc';
 
@@ -300,7 +304,7 @@ const ProjectTableSection = forwardRef<
     showPinColumn?: boolean;
     /** Given, each row ends in report + pencil buttons. */
     onOpenReport?: (projectId: string) => void;
-    /** Comes from the panou toolbar; the completed table stays unfiltered. */
+    /** Comes from the panou toolbar; the completed table only has a search. */
     readyForExecution: boolean | null;
     onPinToggled?: (updated: ProjectDto) => void;
     onProjectUpdated?: (updated: ProjectDto) => void;
@@ -323,12 +327,14 @@ const ProjectTableSection = forwardRef<
   ref,
 ) {
   const { returnPoint } = usePanouDashboard();
+  const searchAutofill = useSearchAutofillProps();
   // Back from the pontaje: the row that was open, on the page it was on.
   const returnProjectId = returnPoint?.source === statusGroup ? returnPoint.projectId : null;
   const [page, setPage] = useState(returnProjectId ? (returnPoint?.page ?? 1) : 1);
-  // Completed projects open on the most recently touched ones.
+  // Completed projects open on the most recently finished ones, the same order
+  // they have at the end of the Proiecte list.
   const [sortBy, setSortBy] = useState<ProjectListSortBy>(
-    statusGroup === 'completed' ? 'updatedAt' : DEFAULT_SORT_BY,
+    statusGroup === 'completed' ? 'completedAt' : DEFAULT_SORT_BY,
   );
   const [sortOrder, setSortOrder] = useState<SortOrder>(
     statusGroup === 'completed' ? 'desc' : DEFAULT_SORT_ORDER,
@@ -530,8 +536,21 @@ const ProjectTableSection = forwardRef<
 
   return (
     <div>
-      {/* Search and filters only on the in-progress table; the component itself
-          keeps them collapsed on phones. */}
+      {/* Full filters on the in-progress table (collapsed on phones by the
+          component itself); the completed table gets only the search field. */}
+      {statusGroup === 'completed' && (
+        <div className="mt-3 max-w-md">
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Caută după denumire, cod sau client..."
+            aria-label="Caută în proiectele finalizate"
+            className={projectSearchInputClassName}
+            {...searchAutofill}
+          />
+        </div>
+      )}
       {statusGroup === 'in_progress' && (
         <ProjectListFilters
           idPrefix={`panou-projects-${statusGroup}`}
@@ -598,6 +617,7 @@ const ProjectTableSection = forwardRef<
                 renderExpanded={(row) => (
                   <ProjectBreakdownRow
                     projectId={row.id}
+                    updatedAt={row.updatedAt}
                     source={statusGroup}
                     page={page}
                     onEdit={() => openEdit(row)}
@@ -625,6 +645,7 @@ const ProjectTableSection = forwardRef<
               renderExpandedRow={(row) => (
                 <ProjectBreakdownRow
                   projectId={row.id}
+                  updatedAt={row.updatedAt}
                   source={statusGroup}
                   page={page}
                   onEdit={() => openEdit(row)}

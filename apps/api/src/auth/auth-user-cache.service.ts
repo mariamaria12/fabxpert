@@ -13,9 +13,16 @@ const TTL_MS = 30_000;
 /** Above this, expired entries are swept before inserting a new one. */
 const SWEEP_THRESHOLD = 500;
 
+/** An account allowed to act, with the moment its login tokens start to count. */
+export type CachedPrincipal = {
+  user: AuthenticatedUser;
+  /** Tokens issued earlier are refused; null when every token counts. */
+  sessionsValidFrom: Date | null;
+};
+
 type CacheEntry = {
   /** null = the account exists but may not authenticate (inactive/deleted/missing). */
-  user: AuthenticatedUser | null;
+  principal: CachedPrincipal | null;
   expiresAt: number;
 };
 
@@ -30,7 +37,7 @@ export class AuthUserCache {
   private readonly entries = new Map<string, CacheEntry>();
 
   /** `undefined` = nothing cached; `null` = cached rejection. */
-  get(userId: string, now = Date.now()): AuthenticatedUser | null | undefined {
+  get(userId: string, now = Date.now()): CachedPrincipal | null | undefined {
     const entry = this.entries.get(userId);
     if (!entry) {
       return undefined;
@@ -39,14 +46,14 @@ export class AuthUserCache {
       this.entries.delete(userId);
       return undefined;
     }
-    return entry.user;
+    return entry.principal;
   }
 
-  set(userId: string, user: AuthenticatedUser | null, now = Date.now()): void {
+  set(userId: string, principal: CachedPrincipal | null, now = Date.now()): void {
     if (this.entries.size >= SWEEP_THRESHOLD) {
       this.sweepExpired(now);
     }
-    this.entries.set(userId, { user, expiresAt: now + TTL_MS });
+    this.entries.set(userId, { principal, expiresAt: now + TTL_MS });
   }
 
   /** Call after anything that changes whether or how a user may authenticate. */

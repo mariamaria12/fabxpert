@@ -60,6 +60,25 @@ describe('Names held by deleted rows (e2e)', () => {
     expect(fresh.cookieHeader).toBeTruthy();
   });
 
+  it('refuses login tokens from before the deletion once the account is back', async () => {
+    const personId = await createPerson('Sesiune');
+    const email = `sesiune-${stamp}@e2e.test`;
+    const first = await createUser(personId, email);
+    expect(first.status).toBe(201);
+    const before = await login(app, email, 'Parola-noua-1');
+    await api().get('/auth/me').set(authHeader(before.cookieHeader)).expect(200);
+
+    await api().delete(`/users/${first.body.id}`).set(authHeader(adminCookie)).expect(204);
+    // Token times have whole seconds: the account comes back in a later one.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const again = await createUser(personId, email);
+    expect(again.body.id).toBe(first.body.id);
+
+    await api().get('/auth/me').set(authHeader(before.cookieHeader)).expect(401);
+    const after = await login(app, email, 'Parola-noua-1');
+    await api().get('/auth/me').set(authHeader(after.cookieHeader)).expect(200);
+  });
+
   it("lets a new account use the e-mail of someone else's deleted account", async () => {
     const email = `refolosit-${stamp}@e2e.test`;
     const oldOwner = await createPerson('Plecat');

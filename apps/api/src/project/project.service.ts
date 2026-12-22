@@ -236,8 +236,12 @@ function buildProjectOrderBy(
 
   switch (sortBy) {
     case 'statusPriority':
+      // Only finished projects carry a completedAt (reopening clears it), so it
+      // orders the FINALIZAT group, newest first, and is a no-op for the rest.
+      // Finished ones without it (older data) fall back to start date.
       return [
         { statusRank: sortOrder },
+        { completedAt: { sort: sortOrder === 'asc' ? 'desc' : 'asc', nulls: 'last' } },
         { startDate: { sort: sortOrder, nulls: 'last' } },
         tiebreaker,
       ];
@@ -263,6 +267,14 @@ function buildProjectOrderBy(
       return [{ dueDate: { sort: sortOrder, nulls: 'last' } }, tiebreaker];
     case 'updatedAt':
       return [{ updatedAt: sortOrder }, tiebreaker];
+    case 'completedAt':
+      // Ties broken like the FINALIZAT group of `statusPriority`, so the panou's
+      // completed table and the end of the Proiecte list read the same.
+      return [
+        { completedAt: { sort: sortOrder, nulls: 'last' } },
+        { startDate: { sort: sortOrder === 'desc' ? 'asc' : 'desc', nulls: 'last' } },
+        tiebreaker,
+      ];
     case 'name':
     default:
       return [{ name: sortOrder }, tiebreaker];

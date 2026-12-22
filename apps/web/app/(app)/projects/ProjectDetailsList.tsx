@@ -131,7 +131,10 @@ function ProjectDetailsRow({
     : false;
 
   return (
-    <li className="overflow-hidden rounded-lg border border-border-subtle bg-surface">
+    <li
+      data-project-id={project.id}
+      className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
+    >
       <div className="flex">
         <span
           className="w-1 shrink-0"

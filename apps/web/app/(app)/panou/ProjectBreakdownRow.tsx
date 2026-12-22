@@ -7,6 +7,7 @@ import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { allTimePeriod } from '@/utils/timesheetListNavigation';
 import { ActivityBreakdownRows } from './ActivityBreakdownRows';
 import { PinnedProjectCard } from './PinnedProjectCard';
+import type { PanouReturnPoint, PanouReturnSource, ProjectListReturnState } from './panouReturnPoint';
 
 /**
  * Under a row of the projects table: the project as a pinned card, opened —
@@ -17,21 +18,28 @@ import { PinnedProjectCard } from './PinnedProjectCard';
  */
 export function ProjectBreakdownRow({
   projectId,
+  updatedAt,
   source,
   page,
   onEdit,
   onOpenReport,
   activitiesOnly = false,
+  list,
 }: {
   projectId: string;
+  /** The row's last change: a save from the card moves it, and the card reloads. */
+  updatedAt: string;
   /** The table the row sits in, and its page — where Back from the pontaje returns. */
-  source: 'in_progress' | 'completed';
+  source: Extract<PanouReturnSource, 'in_progress' | 'completed' | 'projects'>;
   page: number;
   onEdit: () => void;
   onOpenReport: () => void;
   /** Leave out the card's header — name, client, status — when the row shows them. */
   activitiesOnly?: boolean;
+  /** The Proiecte list's search, filters and sort, carried into Back from the pontaje. */
+  list?: ProjectListReturnState;
 }) {
+  const returnPoint: PanouReturnPoint = { projectId, source, page, list };
   const [project, setProject] = useState<ProjectBreakdownResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(true);
@@ -47,7 +55,7 @@ export function ProjectBreakdownRow({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, updatedAt]);
 
   return (
     <div className="px-3 py-3">
@@ -63,7 +71,7 @@ export function ProjectBreakdownRow({
             timesheets={{
               projectId,
               period: allTimePeriod(),
-              returnPoint: { projectId, source, page },
+              returnPoint,
             }}
           />
         ) : (
@@ -83,7 +91,7 @@ export function ProjectBreakdownRow({
           onEdit={onEdit}
           onOpenReport={onOpenReport}
           onAssembliesChanged={() => void load()}
-          returnPoint={{ projectId, source, page }}
+          returnPoint={returnPoint}
         />
       )}
     </div>

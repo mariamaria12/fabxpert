@@ -1,8 +1,16 @@
-import type { Period } from '@fabxpert/shared';
+import {
+  PROJECT_LIST_SORT_BY_VALUES,
+  PROJECT_STATUS_VALUES,
+  SORT_ORDER_VALUES,
+  type Period,
+  type ProjectListSortBy,
+  type ProjectStatus,
+  type SortOrder,
+} from '@fabxpert/shared';
 import { useEffect, useRef } from 'react';
 
-/** Where on the panou a project was opened from. */
-export type PanouReturnSource = 'pinned' | 'in_progress' | 'completed' | 'hours';
+/** Where a project was opened from: a part of the panou, or the Proiecte list. */
+export type PanouReturnSource = 'pinned' | 'in_progress' | 'completed' | 'hours' | 'projects';
 
 /**
  * The project someone left the panou from, written into the address as a `#`
@@ -17,9 +25,28 @@ export type PanouReturnPoint = {
   page?: number;
   /** The toolbar period of the hours view. */
   period?: Period;
+  /** The Proiecte list's search, filters and sort, so Back finds the row again. */
+  list?: ProjectListReturnState;
 };
 
-const SOURCES: readonly PanouReturnSource[] = ['pinned', 'in_progress', 'completed', 'hours'];
+/** How the Proiecte list was narrowed and sorted when a row was left. */
+export type ProjectListReturnState = {
+  search?: string;
+  statuses?: ProjectStatus[];
+  /** Role ids, or `everyone`. */
+  visibleFor?: string[];
+  readyForExecution?: boolean;
+  sortBy?: ProjectListSortBy;
+  sortOrder?: SortOrder;
+};
+
+const SOURCES: readonly PanouReturnSource[] = [
+  'pinned',
+  'in_progress',
+  'completed',
+  'hours',
+  'projects',
+];
 const NAMED_PERIOD_KINDS = ['today', 'yesterday', 'week', 'month'] as const;
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,7 +67,63 @@ export function writePanouReturnPoint(point: PanouReturnPoint) {
   } else if (point.period) {
     params.set('period', point.period.kind);
   }
+  if (point.list) {
+    writeListState(params, point.list);
+  }
   replaceHash(`#${params.toString()}`);
+}
+
+function writeListState(params: URLSearchParams, list: ProjectListReturnState) {
+  if (list.search) {
+    params.set('q', list.search);
+  }
+  if (list.statuses?.length) {
+    params.set('status', list.statuses.join(','));
+  }
+  if (list.visibleFor?.length) {
+    params.set('visible', list.visibleFor.join(','));
+  }
+  if (list.readyForExecution !== undefined) {
+    params.set('ready', list.readyForExecution ? '1' : '0');
+  }
+  if (list.sortBy) {
+    params.set('sort', list.sortBy);
+  }
+  if (list.sortOrder) {
+    params.set('order', list.sortOrder);
+  }
+}
+
+/** Only values the list knows survive: the address can be edited by hand. */
+function readListState(params: URLSearchParams): ProjectListReturnState | undefined {
+  const list: ProjectListReturnState = {};
+  const search = params.get('q')?.trim();
+  if (search) {
+    list.search = search;
+  }
+  const statuses = (params.get('status') ?? '')
+    .split(',')
+    .filter((value): value is ProjectStatus =>
+      (PROJECT_STATUS_VALUES as readonly string[]).includes(value),
+    );
+  if (statuses.length > 0) {
+    list.statuses = statuses;
+  }
+  const visibleFor = (params.get('visible') ?? '').split(',').filter(Boolean);
+  if (visibleFor.length > 0) {
+    list.visibleFor = visibleFor;
+  }
+  const ready = params.get('ready');
+  if (ready === '1' || ready === '0') {
+    list.readyForExecution = ready === '1';
+  }
+  const sortBy = PROJECT_LIST_SORT_BY_VALUES.find((value) => value === params.get('sort'));
+  const sortOrder = SORT_ORDER_VALUES.find((value) => value === params.get('order'));
+  if (sortBy && sortOrder) {
+    list.sortBy = sortBy;
+    list.sortOrder = sortOrder;
+  }
+  return Object.keys(list).length > 0 ? list : undefined;
 }
 
 /** Reads what `writePanouReturnPoint` wrote; null when the address carries none. */
@@ -67,7 +150,13 @@ export function readPanouReturnPoint(): PanouReturnPoint | null {
         ? { kind: namedKind }
         : undefined;
 
-  return { projectId, source, page: page > 1 ? page : undefined, period };
+  return {
+    projectId,
+    source,
+    page: page > 1 ? page : undefined,
+    period,
+    list: readListState(params),
+  };
 }
 
 /** Used once: left in the address, a later Back would reopen a project long since closed. */

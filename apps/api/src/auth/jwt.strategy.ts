@@ -7,6 +7,8 @@ import { AuthPrincipalService } from './auth-principal.service';
 export interface JwtPayload {
   sub: string;
   role: string;
+  /** Issued at, in seconds — added by the signer. */
+  iat?: number;
 }
 
 export interface AuthenticatedUser {
@@ -33,7 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
-    const principal = await this.principals.resolve(payload.sub);
+    const principal = await this.principals.resolve(payload.sub, payload.iat);
     if (!principal) {
       throw new UnauthorizedException();
     }

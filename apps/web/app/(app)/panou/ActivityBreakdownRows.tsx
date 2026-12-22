@@ -5,7 +5,11 @@ import { formatProjectProgress } from '@fabxpert/shared';
 import Link from 'next/link';
 import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { formatProjectWeight } from '@/utils/projectWeight';
-import { buildActivityTimesheetListHref, PANOU_PATH } from '@/utils/timesheetListNavigation';
+import {
+  buildActivityTimesheetListHref,
+  PANOU_PATH,
+  PROJECTS_PATH,
+} from '@/utils/timesheetListNavigation';
 import { PanouActivityProgressBar } from './PanouActivityProgressBar';
 import { writePanouReturnPoint, type PanouReturnPoint } from './panouReturnPoint';
 
@@ -136,7 +140,7 @@ function ActivityName({
         projectId: timesheets.projectId,
         activityId: activity.activityId,
         period: timesheets.period,
-        returnTo: PANOU_PATH,
+        returnTo: timesheets.returnPoint?.source === 'projects' ? PROJECTS_PATH : PANOU_PATH,
       })}
       title={`Vezi pontajele pe ${activity.activityName}`}
       onClick={() => {

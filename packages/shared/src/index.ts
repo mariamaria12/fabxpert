@@ -149,6 +149,8 @@ export {
   createProjectSchema,
   updateProjectSchema,
   PROJECT_STATUS_VALUES,
+  PROJECT_LIST_SORT_BY_VALUES,
+  SORT_ORDER_VALUES,
   DELETED_PROJECT_CODE_MESSAGE,
 } from './dto/project.dto';
 export type {
@@ -160,8 +162,6 @@ export type {
   ProjectStatusGroup,
   ProjectListSortBy,
   SortOrder,
-  PROJECT_LIST_SORT_BY_VALUES,
-  SORT_ORDER_VALUES,
   CreateProjectInput,
   UpdateProjectInput,
 } from './dto/project.dto';
