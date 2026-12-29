@@ -140,6 +140,8 @@ export default function ProjectsPage() {
   const [readyForExecution, setReadyForExecution] = useState<boolean | null>(
     returnedList?.readyForExecution ?? null,
   );
+  // Internal projects are not jobs: the list shows them only on request.
+  const [internalOnly, setInternalOnly] = useState(false);
   const [view, setView] = useViewPreference('projects-list', TABLE_DETAILS_VIEW_IDS, 'table');
   const isMobile = useIsMobile();
   // Phones show the toggle next to "Proiect nou", so the filter bar is controlled here.
@@ -199,6 +201,7 @@ export default function ProjectsPage() {
     statusFilters,
     visibilityFilters,
     readyForExecution,
+    internalOnly,
   ]);
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
@@ -236,12 +239,13 @@ export default function ProjectsPage() {
   const projectColumns = useMemo((): DataTableColumn<ProjectDto>[] => {
     return [
       {
-        // As on the panou, only unfinished projects can be pinned there.
+        // As on the panou, only unfinished projects can be pinned there, and an
+        // internal project never is.
         key: 'pin',
         header: '',
         width: '44px',
         render: (row) =>
-          row.status === 'FINALIZAT' ? null : (
+          row.status === 'FINALIZAT' || row.isInternal ? null : (
             <ProjectPinButton project={row} onToggled={handlePinToggled} />
           ),
       },
@@ -451,6 +455,7 @@ export default function ProjectsPage() {
             ? (visibilityFilters as Array<'everyone' | string>)
             : undefined,
         readyForExecution: readyForExecution ?? undefined,
+        internal: internalOnly ? 'only' : undefined,
         sortBy,
         sortOrder,
       });
@@ -481,6 +486,7 @@ export default function ProjectsPage() {
     statusFilters,
     visibilityFilters,
     readyForExecution,
+    internalOnly,
     sortBy,
     sortOrder,
   ]);
@@ -528,7 +534,8 @@ export default function ProjectsPage() {
   }
 
   function handleSaved(updated?: ProjectDto) {
-    if (updated) {
+    // A project whose "intern" tick no longer matches the list leaves it.
+    if (updated && updated.isInternal === internalOnly) {
       setProjects((current) => replaceById(current, updated));
       return;
     }
@@ -538,7 +545,10 @@ export default function ProjectsPage() {
 
   const hasActiveSearch = debouncedSearch.length > 0;
   const hasActiveFilters =
-    statusFilters.length > 0 || visibilityFilters.length > 0 || readyForExecution !== null;
+    statusFilters.length > 0 ||
+    visibilityFilters.length > 0 ||
+    readyForExecution !== null ||
+    internalOnly;
   const showEmptyState = !loading && !error && total === 0 && !hasActiveSearch && !hasActiveFilters;
   const showNoSearchResults =
     !loading && !error && total === 0 && (hasActiveSearch || hasActiveFilters);
@@ -594,6 +604,7 @@ export default function ProjectsPage() {
           onVisibilityChange={setVisibilityFilters}
           readyForExecution={readyForExecution}
           onReadyForExecutionChange={setReadyForExecution}
+          internalOnly={{ value: internalOnly, onChange: setInternalOnly }}
           search={{
             value: searchInput,
             onChange: setSearchInput,

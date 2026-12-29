@@ -14,6 +14,8 @@ export type ProjectHoursCardProject = {
   code: string;
   color: string | null;
   status: ProjectStatus;
+  /** Hours outside any job: the card is titled for that, not for a project. */
+  isInternal?: boolean;
   company: { name: string };
   /** Progress on the assembly list, 0–100; null without one. */
   progressPercent: number | null;
@@ -37,9 +39,9 @@ export function ProjectHoursCard({
   return (
     <PanouProjectCard
       accentColor={project.color}
-      title={project.code}
+      title={project.isInternal ? 'Lucru fără proiect' : project.code}
       status={showStatusBadge ? project.status : undefined}
-      titleSubline={project.denumireLucrare}
+      titleSubline={project.isInternal ? project.name : project.denumireLucrare}
       subtitle={project.company.name}
       totalMinutes={project.totalMinutes}
       expanded={expanded}

@@ -28,6 +28,8 @@ interface InlineFormValues {
   color: string | null;
   /** The optional extra flag; false for lookups that do not declare one. */
   flag: boolean;
+  /** Ids ticked in the optional choice group; empty for lookups without one. */
+  choices: string[];
 }
 
 const EMPTY_FORM: InlineFormValues = {
@@ -35,6 +37,7 @@ const EMPTY_FORM: InlineFormValues = {
   isActive: true,
   color: null,
   flag: false,
+  choices: [],
 };
 
 /**
@@ -52,6 +55,23 @@ export interface LookupManagerFlag<TItem> {
   /** Icon shown in the badge, sized by the caller. */
   badgeIcon: ReactNode;
   read: (item: TItem) => boolean;
+}
+
+/**
+ * A set of yes/no options edited together — "Unde apare" on activities. Rows
+ * show a short summary where the caller returns one.
+ */
+export interface LookupManagerChoiceGroup<TItem> {
+  /** Heading above the checkboxes. */
+  label: string;
+  /** One line under the heading saying what the options decide. */
+  hint?: string;
+  options: readonly { id: string; label: string }[];
+  /** Ticked on a new item. */
+  defaults: readonly string[];
+  read: (item: TItem) => string[];
+  /** Short text on the row, or null to show nothing. */
+  summary?: (item: TItem) => string | null;
 }
 
 export interface LookupManagerCopy {
@@ -95,6 +115,8 @@ export interface LookupManagerProps<TItem extends LookupItem, TCreate, TUpdate> 
   getDotColor?: (item: TItem, stableIndex: number) => string | null;
   /** Omit for lookups with no extra flag — roles have none. */
   flag?: LookupManagerFlag<TItem>;
+  /** Omit for lookups with no option group. */
+  choiceGroup?: LookupManagerChoiceGroup<TItem>;
 }
 
 const inputClassName =
@@ -171,6 +193,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
   active,
   getDotColor,
   flag,
+  choiceGroup,
 }: LookupManagerProps<TItem, TCreate, TUpdate>) {
   const { showToast } = useToast();
   const businessAutofill = useBusinessAutofillProps();
@@ -234,7 +257,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     setConfirmDeleteId(null);
     setEditorMode('create');
     setEditingId(null);
-    setFormValues(EMPTY_FORM);
+    setFormValues({ ...EMPTY_FORM, choices: choiceGroup ? [...choiceGroup.defaults] : [] });
     setFormError(null);
     setColorDraftInvalid(false);
   }
@@ -248,6 +271,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
       isActive: item.isActive,
       color: getItemColor(item),
       flag: flag ? flag.read(item) : false,
+      choices: choiceGroup ? choiceGroup.read(item) : [],
     });
     setFormError(null);
     setColorDraftInvalid(false);
@@ -391,6 +415,37 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
           </div>
         )}
 
+        {choiceGroup && (
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="text-sm text-text-secondary">{choiceGroup.label}</legend>
+            {choiceGroup.hint && <p className="text-xs text-text-muted">{choiceGroup.hint}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
+              {choiceGroup.options.map((option) => (
+                <label
+                  key={option.id}
+                  className="inline-flex items-center gap-2 text-sm text-text-secondary"
+                >
+                  <input
+                    type="checkbox"
+                    checked={formValues.choices.includes(option.id)}
+                    disabled={isSubmitting}
+                    onChange={(event) =>
+                      setFormValues((current) => ({
+                        ...current,
+                        choices: event.target.checked
+                          ? [...current.choices, option.id]
+                          : current.choices.filter((id) => id !== option.id),
+                      }))
+                    }
+                    className="size-4 rounded border-border accent-accent"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {formError && (
           <p role="alert" className="text-xs text-danger">
             {formError}
@@ -423,6 +478,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     const isConfirmingDelete = confirmDeleteId === item.id;
     const stableIndex = stableIndexById.get(item.id) ?? 0;
     const dotColor = getDotColor?.(item, stableIndex) ?? null;
+    const choiceSummary = choiceGroup?.summary?.(item) ?? null;
 
     if (isEditingThis) {
       return (
@@ -476,7 +532,14 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
           />
         )}
 
-        <span className="min-w-0 flex-1 truncate text-[13px] text-text-primary">{item.name}</span>
+        <span className="min-w-0 flex-auto truncate text-[13px] text-text-primary">{item.name}</span>
+
+        {choiceSummary && (
+          // Gives way before the name does: the name is what the row is for.
+          <span className="min-w-0 shrink-[10] truncate text-[11px] text-text-muted">
+            {choiceSummary}
+          </span>
+        )}
 
         {flag?.read(item) && (
           <span className="inline-flex shrink-0 items-center gap-1 rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent">

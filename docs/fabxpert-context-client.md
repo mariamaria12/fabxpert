@@ -12,6 +12,7 @@
 - **Descărcarea listei de ansamble** în Excel, cu bucățile făcute pe fiecare activitate și marcile finalizate evidențiate (5.3).
 - **Coloana „Ore logate”** în listele de proiecte (5.2, 5.3).
 - **Fixare pe Panou și defalcare pe activități direct din pagina Proiecte** (5.3).
+- **Lucru fără proiect**: orele care nu țin de nicio lucrare se pontează pe un **proiect intern**; pe telefon, întrebarea **„Unde lucrezi?”** (În hală / Pe șantier / Fără proiect) alege ce activități apar (4.1, 5.3, 5.9, 6.5).
 
 **Reguli schimbate**
 - **Orele de weekend se aprobă odată cu luna**, începând cu octombrie 2026; cine are doar ore de weekend apare și el la „Aprobări” (5.4, 6.6).
@@ -55,7 +56,7 @@ Limba interfeței este **româna** (cu diacritice). Codul sursă, baza de date �
 - **Concedii**: cereri din telefon, aprobare din web, solduri, document Word pentru cererea de odihnă.
 - **Ore suplimentare**: sold per angajat, decontare lunară, corecții manuale, ore de weekend numărate separat.
 - **Contabilitate**: pontajul lunar în Excel, exact în formatul registrului contabililor.
-- **Rapoarte**: productivitate, proiecte active (ore consumate vs. execuție), normative ore/tonă pe activitate, fișa fiecărui proiect.
+- **Rapoarte**: productivitate, proiecte active (ore consumate vs. execuție), normative ore/tonă pe activitate, orele fără proiect pe activitate și lună, fișa fiecărui proiect.
 - **Task-uri**: sarcini de birou între administratori, pe proiect, cu checklist, comentarii și notificări live.
 - **Comunicare**: sondaje către echipă (cu opțiuni sau calendar de concediu), notificări push („Nu uita de pontaj”).
 - **Administrare**: utilizatori, roluri (funcții), activități, impersonarea unui angajat.
@@ -85,6 +86,8 @@ Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări,
 | **Panou** | Pagina principală din web: dashboard + proiectele fixate. |
 | **Fixat (pin)** | Un proiect fixat apare ca un card pe Panou. |
 | **Gata de execuție** | Proiectul e vizibil muncitorilor în aplicația mobilă. Se setează automat când proiectul e fixat și „În producție”, dar poate fi bifat/debifat manual. |
+| **Proiect intern** | Proiect care ține orele fără lucrare (transport, curățenie, reparații). Apare tuturor angajaților la „Fără proiect”, nu apare în lista de proiecte, pe cardurile din Panou sau în rapoartele pe proiect; orele se numără normal la pontaj, normă și ore suplimentare. |
+| **Unde apare** | Setare pe activitate: la ce răspuns din „Unde lucrezi?” e oferită pe telefon (în hală, pe șantier, fără proiect; una sau mai multe). |
 | **Vizibil pentru** | Ce funcții văd proiectul în mobil: „Toți” sau anumite roluri. |
 | **Normă zilnică** | Ziua contractuală a persoanei (implicit 9h). Ce e peste normă e timp suplimentar. |
 | **Sold ore suplimentare** | Ore acumulate peste normă minus ore folosite și plătite. |
@@ -139,9 +142,11 @@ Nu are meniu cu taburi. Este un **flux liniar** („wizard”) plus câteva ecra
    - Salut „Bună, {prenume}” și data în română.
    - Banner „Azi ai lucrat 7h 30m” / „Azi nu ai pontat încă” → apasă și deschide „Pontajele mele”.
    - Deasupra: notificările nedeschise și bannerul de sondaj, dacă există.
+   - **„Unde lucrezi?”**: selector cu „În hală”, „Pe șantier”, „Fără proiect”. Apar doar locurile pentru care există activități setate (și, pentru „Fără proiect”, un proiect intern); dacă e doar „În hală”, selectorul nu se vede deloc. Telefonul ține minte ultima alegere.
+   - „Fără proiect” sare peste alegerea proiectului: pe același ecran apare lista de activități, apoi direct timpul. Orele merg pe proiectul intern.
    - Lista proiectelor disponibile, carduri colorate în culoarea proiectului: cod, badge finisaj, denumire lucrare, client, buton (i) pentru notițele proiectului.
    - Lista se actualizează **live** când adminul fixează/defixează un proiect sau îi schimbă statusul.
-3. **Pasul 2 — Alege activitatea**: listă cu bulină colorată; activitățile cu ansamble pe acest proiect au chip „ansamble”.
+3. **Pasul 2 — Alege activitatea**: listă cu bulină colorată, doar activitățile setate pentru locul ales; activitățile cu ansamble pe acest proiect au chip „ansamble”. „Pe șantier” și „Fără proiect” nu au pas de ansamble.
 4. **Pasul 3 — Ansamble** (doar pentru activități cu ansamble și proiecte cu listă; altfel se sare direct la timp)
    - Sus: „Logare timp” fără ansamble („pentru cei care ajută la asamblare”).
    - „SAU ALEGE CE AI LUCRAT”: căutare după marcă/profil, ansamble grupate pe profil, cu chip „4/7 rămase”.
@@ -208,7 +213,7 @@ Nu e un kanban cu etape; este un **dashboard** plus un **panou de perete cu proi
 | Card | Ce arată când e selectat |
 |---|---|
 | Proiecte în curs | proiectele fixate + tabelul proiectelor în curs + proiectele finalizate (pliate) |
-| Ore logate {perioadă} | ore pe proiect, cu defalcare pe activități |
+| Ore logate {perioadă} | ore pe proiect, cu defalcare pe activități; orele de pe proiectul intern apar ca rând „Lucru fără proiect” |
 | Au pontat {perioadă} | persoane care au pontat, cu defalcare, buton „Editează pontajele” |
 | În concediu {perioadă} | cine e în concediu |
 | Nu au pontat {perioadă} | cine nu a pontat, pe categorii; „Trimite notificare” (push „Nu uita de pontaj”), „Impersonează utilizator”, bifă „Afișează colaboratori externi” |
@@ -236,7 +241,7 @@ Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, G
 - Fiecare rând se poate desfășura, cu aceeași defalcare pe activități ca pe Panou. De acolo se ajunge la pontajele activității, iar „Înapoi la proiecte” revine la același rând, cu filtrele păstrate.
 - Ordinea implicită: În producție, apoi restul după data de început, apoi cele finalizate, cele mai recente primele.
 
-**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Notițe, activitățile cu ansamble urmărite pe acest proiect.
+**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Proiect intern, Notițe, activitățile cu ansamble urmărite pe acest proiect.
 
 **Prepopulare din Excel** (la proiect nou): se lipește un rând copiat din registrul de comenzi. Nume = „Nume folder/fișier”, Denumire lucrare = „Nume intern proiect”, Cod = „Cod proiect” (sau numărul intern, cu avertisment, dacă lipsește), plus client, finisaj, dată de început și termen. Datele care nu se pot citi sunt semnalate și lăsate goale; un rând care nu se potrivește cu registrul e refuzat cu explicație.
 
@@ -263,7 +268,7 @@ Patru taburi:
 - **Export Excel** („Pontaje”): o foaie cu cod proiect, denumire lucrare, client, nume proiect, lună, dată, ore (cu formulă de total), activitate, muncitor, observații și marcile logate („GBAL/25 x2”).
 - Pontajele noi apar **live** în tabel (fără refresh) și ca notificare discretă.
 - Datele de sâmbătă, sărbătoare legală și duminică au fiecare culoarea ei, cu explicația la trecerea cu mouse-ul.
-- La adăugarea unui pontaj sau concediu nu mai apar persoanele cu cont dezactivat; persoanele fără cont apar.
+- La adăugarea unui pontaj sau concediu nu mai apar persoanele cu cont dezactivat și nici cele fără cont.
 
 **Ore suplimentare**
 - Tabel per angajat: Rol, Ore sâmbătă, Ore duminică, Sâmbete lucrate, Report, Aprobate la plată, Folosite, Zile de recuperat, Sold.
@@ -307,6 +312,7 @@ Trei taburi, cu perioadă (Luna curentă / Luna trecută / Interval):
 - **Productivitate**: KPI (Proiecte finalizate, Ore lucrate, Eficiență medie = estimat/lucrat, La termen, Întârziate), grafice „Ore lucrate vs. estimate” pe proiect, „Ore pe client” (primii 6, restul adunați la „Alte companii”), „Ore pe activitate”, „La termen vs. întârziate”.
 - **Proiecte active**: pentru proiectele În producție, „Ore consumate” (din estimare) față de „Execuție” (progres fizic), cu diferența între ele și zilele până la termen.
 - **Normative**: ore/tonă pe activitate, din proiectele finalizate în ultimele N luni (normativ cumulat, mediană, interval), plus normativul general.
+- **Fără proiect**: orele pontate pe proiectele interne, pe activitate (rânduri) și lună (coloane), pentru ultimele 3, 6 sau 12 luni, cu luna curentă inclusă. Sus: total ore, ponderea în totalul orelor pontate, media pe lună și activitatea cu cele mai multe ore. Jos: total pe lună și cât la sută din orele pontate în luna respectivă au fost fără proiect.
 - **Fișa proiectului** (se deschide din Panou, Proiecte și Rapoarte): consum, eficiență (doar după finalizare), estimat, greutate, oameni, ore pe activitate cu progres pe ansamble, ore pe persoană, prima și ultima zi lucrată.
 
 Notă: „Ore estimate” de pe proiect nu sunt considerate de încredere; se folosesc doar la comparația finală, niciodată ca bază pentru progres.
@@ -327,7 +333,7 @@ Taburi:
   - **Calendar**: titlu, prima și ultima zi (cel mult un an), plus două bife: „Zile de concediu disponibile” și „Zile libere legale”. „Previzualizare” arată ecranul într-o ramă de telefon, cu soldul unui angajat ales, înainte de salvare. În rezultate se vede cine ce zile a cerut și cine nu a răspuns; fiecare interval deschide cererea, care se poate aproba sau respinge pe loc.
   - Pentru ambele, audiența este fixă: toți angajații activi cu cont, fără colaboratorii externi; la publicare fiecare primește notificare.
 - **Utilizatori**: patru liste (Angajați, Externi, Office, Conturi inactive); formular cu e-mail, parolă, rol, persoana legată, **normă zilnică (ore)**, bifele Activ / Office / Prezență automată / Angajat extern / Vede doar proiecte alocate specific; „Impersonează utilizator”.
-- **Roluri** (funcții) și **Activități** (cu culoare și bifa „Ansamble”): liste editabile inline, cu activare/dezactivare.
+- **Roluri** (funcții) și **Activități** (cu culoare, bifa „Ansamble” și „Unde apare”: în hală / pe șantier / fără proiect): liste editabile inline, cu activare/dezactivare.
 - **Claude**: datele de conectare, conexiunile active și jurnalul apelurilor (secțiunea 5.10).
 
 **Impersonarea**: o fereastră cu o ramă de telefon care conține o **copie a aplicației mobile**, în care adminul acționează ca angajatul ales. Orice modificare în aplicația mobilă se reflectă și aici. Excepție: sondajele și notificările nu apar în impersonare.
@@ -376,6 +382,8 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 - Vizibil în mobil ⇔ „Gata de execuție” **și** vizibil pentru funcția angajatului („Toți” sau rolul lui; conturile cu „Vede doar proiecte alocate specific” ignoră „Toți”).
 - „Gata de execuție” se recalculează automat la fixare/defixare și la schimbarea statusului (fixat + În producție = vizibil), dar bifa manuală rămâne posibilă până la următoarea astfel de schimbare.
 - Angajații nu-și pot edita pontajele pe proiecte devenite ascunse; corecturile trec prin admin.
+- **Proiectul intern** e excepția: e disponibil tuturor angajaților, indiferent de „Gata de execuție” și de funcții, inclusiv conturilor cu „Vede doar proiecte alocate specific”, dar numai prin „Fără proiect”. Nu poate fi fixat pe Panou și nu intră în „Proiecte active”, în rapoartele de productivitate, în normative sau în calibrarea progresului; orele lui se văd în Rapoarte → „Fără proiect”. În pagina Proiecte se ajunge la el cu filtrul „Interne”.
+- „Unde apare” restrânge doar lista de pe telefon (și din impersonare). În web, adminul vede toate activitățile pe orice proiect.
 
 ### 6.6 Ore suplimentare
 - **Norma = ore pontate.** Pe o zi lucrătoare, tot ce e peste norma persoanei e plus, tot ce e sub e minus. O zi fără niciun pontaj nu e datorie (pur și simplu nu se numără). Ziua de azi nu poate crea datorie până nu se termină.

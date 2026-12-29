@@ -13,6 +13,7 @@ import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { ActiveProjectsView } from './ActiveProjectsView';
 import { ActivityNormsView } from './ActivityNormsView';
+import { NoProjectHoursView } from './NoProjectHoursView';
 import { ProjectReportPanel } from './ProjectReportPanel';
 import { ReportPeriodFilter } from './ReportPeriodFilter';
 import { ReportKpiCards } from './ReportKpiCards';
@@ -176,8 +177,8 @@ export function ReportsView() {
         <ReportTabs value={tab} onChange={setTab} />
       </div>
 
-      {/* Filters the projects already on the tab; Normative lists none. */}
-      {tab !== 'norms' && (
+      {/* Filters the projects already on the tab; the last two list none. */}
+      {(tab === 'productivity' || tab === 'active') && (
         <div className="mt-4 max-w-md">
           <input
             type="search"
@@ -207,6 +208,7 @@ export function ReportsView() {
           />
         )}
         {tab === 'norms' && <ActivityNormsView />}
+        {tab === 'noProject' && <NoProjectHoursView />}
       </div>
 
       <ProjectReportPanel

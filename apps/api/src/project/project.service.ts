@@ -133,6 +133,9 @@ function applyStatusFilter(
   applyStatusGroupFilter(where, statusGroup);
 }
 
+/** Left out, a list holds jobs only; `only` is the internal projects, `include` both. */
+export type InternalProjectsFilter = 'only' | 'include';
+
 export type VisibleForFilter = {
   everyone: boolean;
   roleIds: string[];
@@ -215,6 +218,7 @@ function toProjectDto(
     startDate: project.startDate?.toISOString() ?? null,
     dueDate: project.dueDate?.toISOString() ?? null,
     readyForExecution: project.readyForExecution,
+    isInternal: project.isInternal,
     isPinned: project.isPinned,
     indexPanou: project.indexPanou,
     panouColumn: project.panouColumn,
@@ -353,9 +357,15 @@ export class ProjectService {
     statuses?: ProjectStatus[],
     visibleFor?: VisibleForFilter,
     readyForExecution?: boolean,
+    internal?: InternalProjectsFilter,
   ): Promise<PaginatedResponse<ProjectDto>> {
     const { page, pageSize } = pagination;
     const where: Prisma.ProjectWhereInput = { ...notDeleted() };
+
+    // Internal projects are not jobs: a list shows them only when it asks to.
+    if (internal !== 'include') {
+      where.isInternal = internal === 'only';
+    }
 
     applyStatusFilter(where, statuses, statusGroup);
     applyVisibleForFilter(where, visibleFor);
@@ -485,6 +495,7 @@ export class ProjectService {
         notes: string | null;
         code: string;
         color: string | null;
+        isInternal: boolean;
         companyName: string;
         untrackedActivityIds: string[];
       }>
@@ -497,6 +508,7 @@ export class ProjectService {
         p.notes,
         p.code,
         p.color,
+        p."isInternal",
         c.name AS "companyName",
         ARRAY(
           SELECT pua."activityId" FROM project_untracked_activities pua
@@ -505,13 +517,15 @@ export class ProjectService {
       FROM projects p
       INNER JOIN companies c ON c.id = p."companyId"
       WHERE p."deletedAt" IS NULL
-        AND p."readyForExecution" = TRUE
-        AND ${visibilitySql}
+        -- Work outside any job is open to everyone, whatever the flag and the roles
+        -- say, accounts limited to their assigned projects included.
+        AND (p."isInternal" OR (p."readyForExecution" = TRUE AND ${visibilitySql}))
       -- Same order the panou shows pinned projects in (row-major across its two
       -- columns), so the mobile list matches; everything else follows by name.
       -- The row is the card's place in its column, not the raw index: an unpin
       -- leaves gaps, and the panou closes them up when it lays the cards out.
       ORDER BY
+        p."isInternal" ASC,
         p."isPinned" DESC,
         CASE WHEN p."isPinned" THEN (
           SELECT COUNT(*) FROM projects q
@@ -537,6 +551,7 @@ export class ProjectService {
       notes: row.notes,
       code: row.code,
       color: row.color,
+      isInternal: row.isInternal,
       company: { name: row.companyName },
       untrackedActivityIds: row.untrackedActivityIds,
     }));
@@ -545,7 +560,9 @@ export class ProjectService {
   async create(input: CreateProjectInput): Promise<ProjectDto> {
     await this.assertCompanyExists(input.companyId);
 
-    const { visibleForRoleIds, color, isPinned, ...scalarInput } = input;
+    const { visibleForRoleIds, color, isPinned: requestedIsPinned, ...scalarInput } = input;
+    // An internal project is not a job, so it has no card on the panou.
+    const isPinned = scalarInput.isInternal ? false : requestedIsPinned;
     if (visibleForRoleIds !== undefined) {
       await this.assertVisibleForRoleIds(visibleForRoleIds);
     }
@@ -577,7 +594,7 @@ export class ProjectService {
         },
         include: projectInclude,
       });
-      if (project.readyForExecution) {
+      if (project.readyForExecution || project.isInternal) {
         this.availabilityEvents.emitChanged();
       }
       if (isProjectCompletedStatus(project.status)) {
@@ -643,8 +660,11 @@ export class ProjectService {
       completedAt = null;
     }
 
-    // A project that has just been completed leaves the panou.
-    const isPinned = isCompleted && !wasCompleted ? false : requestedIsPinned;
+    // A project that has just been completed leaves the panou, and so does one
+    // that becomes internal.
+    const nextIsInternal = scalarInput.isInternal ?? existing.isInternal;
+    const isPinned =
+      (isCompleted && !wasCompleted) || nextIsInternal ? false : requestedIsPinned;
 
     let indexPanou: number | null | undefined;
     let panouColumn: number | null | undefined;
@@ -698,12 +718,20 @@ export class ProjectService {
         include: projectInclude,
       });
 
-      // A delivered project that switches a step off changes what it teaches the formula.
-      if (wasCompleted !== isCompleted || (untrackedChanged && isCompleted)) {
+      // A delivered project that switches a step off changes what it teaches the
+      // formula, and one that becomes internal stops teaching it anything.
+      const internalChanged = existing.isInternal !== project.isInternal;
+      if (
+        wasCompleted !== isCompleted ||
+        ((untrackedChanged || internalChanged) && isCompleted)
+      ) {
         this.recalibrateProgress();
       }
 
-      if (existing.readyForExecution !== project.readyForExecution) {
+      if (
+        existing.readyForExecution !== project.readyForExecution ||
+        existing.isInternal !== project.isInternal
+      ) {
         this.availabilityEvents.emitChanged();
       } else if (
         (rolesChanged || untrackedChanged) &&
@@ -779,7 +807,7 @@ export class ProjectService {
       where: { id },
       data: { deletedAt: new Date() },
     });
-    if (existing.readyForExecution) {
+    if (existing.readyForExecution || existing.isInternal) {
       this.availabilityEvents.emitChanged();
     }
     if (isProjectCompletedStatus(existing.status)) {

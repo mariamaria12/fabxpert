@@ -42,6 +42,13 @@ export function useTimesheetProjectLists(open: boolean): TimesheetProjectLists {
     loadAllPages((page, pageSize) =>
       listProjects({ page, pageSize, compact: true, readyForExecution: true }),
     )
+      // Work outside any job is always on offer, whatever its flag says.
+      .then(async (ready) => [
+        ...ready,
+        ...(await loadAllPages((page, pageSize) =>
+          listProjects({ page, pageSize, compact: true, internal: 'only' }),
+        )),
+      ])
       .then((projects) => {
         if (!cancelled) {
           setReadyProjects(projects);

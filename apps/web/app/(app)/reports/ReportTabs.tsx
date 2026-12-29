@@ -1,12 +1,13 @@
 'use client';
 
-export const REPORT_TABS = ['productivity', 'active', 'norms'] as const;
+export const REPORT_TABS = ['productivity', 'active', 'norms', 'noProject'] as const;
 export type ReportTab = (typeof REPORT_TABS)[number];
 
 const TAB_LABELS: Record<ReportTab, { label: string; icon: string }> = {
   productivity: { label: 'Productivitate', icon: 'ti-chart-bar' },
   active: { label: 'Proiecte active', icon: 'ti-progress' },
   norms: { label: 'Normative', icon: 'ti-scale' },
+  noProject: { label: 'Fără proiect', icon: 'ti-briefcase-off' },
 };
 
 /** Underlined tabs, the same rail Concedii and Administrare use. */

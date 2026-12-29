@@ -223,3 +223,30 @@ export type ActivityNormsResponse = {
   /** Delivered projects left out because they carry no weight. */
   skippedWithoutWeight: number;
 };
+
+// ---------------------------------------------------------------------------
+// Fără proiect — hours on internal projects, per activity and month.
+// ---------------------------------------------------------------------------
+
+export type NoProjectActivityRow = {
+  activityId: string | null;
+  activityName: string;
+  color: string | null;
+  /** One figure per month of the report, in the same order. */
+  minutesByMonth: number[];
+  totalMinutes: number;
+};
+
+export type NoProjectHoursResponse = {
+  /** The months covered, oldest first, as `YYYY-MM`; the last is the current one. */
+  months: string[];
+  /** Most hours first. */
+  activities: NoProjectActivityRow[];
+  minutesByMonth: number[];
+  totalMinutes: number;
+  /** Every hour logged in the same months, on any project. */
+  loggedMinutesByMonth: number[];
+  loggedMinutes: number;
+  /** Zero means there is nowhere for such hours to be logged yet. */
+  internalProjectCount: number;
+};

@@ -38,6 +38,8 @@ export async function queryDashboardMetrics(
       SELECT COUNT(*)::int AS count
       FROM projects p
       WHERE p."deletedAt" IS NULL
+        -- The internal project holds hours outside any job; it is not one.
+        AND NOT p."isInternal"
         AND p.status <> 'FINALIZAT'
     `,
     prisma.$queryRaw<MinutesRow[]>`

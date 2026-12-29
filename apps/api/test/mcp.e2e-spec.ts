@@ -57,6 +57,7 @@ const ALLOWED_KEYS = new Set([
   'termen',
   'greutate_kg',
   'gata_de_executie',
+  'intern',
   'progres_procent',
   'nr_ansamble',
   'ansamble_fara_greutate',

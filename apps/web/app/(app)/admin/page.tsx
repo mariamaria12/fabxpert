@@ -13,7 +13,11 @@ import {
   updateActivitySchema,
   updateEmployeeRole,
   updateEmployeeRoleSchema,
+  WORK_PLACES,
+  WORK_PLACE_LABELS,
+  isActivityShownAt,
   type ActivityDto,
+  type WorkPlace,
   type CreateActivityInput,
   type CreateEmployeeRoleInput,
   type EmployeeRoleDto,
@@ -74,6 +78,40 @@ const ACTIVITY_ASSEMBLY_FLAG = {
   badgeIcon: <AssemblyIcon className="text-[12px]" />,
   read: (item: ActivityDto) => item.tracksAssemblies,
 } as const;
+
+const ACTIVITY_PLACE_SHORT_LABELS: Record<WorkPlace, string> = {
+  workshop: 'hală',
+  site: 'șantier',
+  noProject: 'fără proiect',
+};
+
+/** Where the mobile app offers an activity, as the three answers to "Unde lucrezi?". */
+const ACTIVITY_PLACES = {
+  label: 'Unde apare',
+  hint: 'Pe telefon, activitatea apare doar la locurile bifate. În web apare peste tot.',
+  options: WORK_PLACES.map((place) => ({ id: place, label: WORK_PLACE_LABELS[place] })),
+  defaults: ['workshop'],
+  read: (item: ActivityDto) => WORK_PLACES.filter((place) => isActivityShownAt(item, place)),
+  // The usual case, workshop only, says nothing: the list stays quiet.
+  summary: (item: ActivityDto) => {
+    const places = WORK_PLACES.filter((place) => isActivityShownAt(item, place));
+    if (places.length === 0) {
+      return 'ascunsă pe telefon';
+    }
+    if (places.length === 1 && places[0] === 'workshop') {
+      return null;
+    }
+    return places.map((place) => ACTIVITY_PLACE_SHORT_LABELS[place]).join(', ');
+  },
+} as const;
+
+function activityPlacesInput(choices: string[]) {
+  return {
+    showInWorkshop: choices.includes('workshop'),
+    showOnSite: choices.includes('site'),
+    showWithoutProject: choices.includes('noProject'),
+  };
+}
 
 export default function AdminPage() {
   const router = useRouter();
@@ -197,18 +235,21 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
+                ...activityPlacesInput(values.choices),
                 ...(values.color ? { color: values.color } : {}),
               })}
               buildUpdateInput={(values) => ({
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
+                ...activityPlacesInput(values.choices),
                 // "Fără culoare" on edit removes it, so it goes out as null.
                 color: values.color || null,
               })}
               copy={ACTIVITY_COPY}
               getDotColor={(item) => item.color ?? 'var(--color-border-subtle)'}
               flag={ACTIVITY_ASSEMBLY_FLAG}
+              choiceGroup={ACTIVITY_PLACES}
             />
           </div>
         )}

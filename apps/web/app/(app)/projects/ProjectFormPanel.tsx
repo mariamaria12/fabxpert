@@ -88,6 +88,7 @@ interface ProjectFormValues {
   dueDate: string;
   color: string | null;
   readyForExecution: boolean;
+  isInternal: boolean;
   visibleForRoleIds: string[];
   untrackedActivityIds: string[];
 }
@@ -108,6 +109,7 @@ const EMPTY_FORM: ProjectFormValues = {
   dueDate: '',
   color: null,
   readyForExecution: false,
+  isInternal: false,
   visibleForRoleIds: [],
   untrackedActivityIds: [],
 };
@@ -129,6 +131,7 @@ function projectToFormValues(project: ProjectDto): ProjectFormValues {
     dueDate: project.dueDate ? workDateToDayKey(project.dueDate) : '',
     color: project.color,
     readyForExecution: project.readyForExecution,
+    isInternal: project.isInternal ?? false,
     visibleForRoleIds: (project.visibleForRoles ?? []).map((role) => role.id),
     untrackedActivityIds: project.untrackedActivityIds ?? [],
   };
@@ -251,6 +254,7 @@ function buildCreatePayload(values: ProjectFormValues, numbers: ProjectFormNumbe
     companyId: values.companyId,
     status: values.status,
     readyForExecution: values.readyForExecution,
+    isInternal: values.isInternal,
     visibleForRoleIds: values.visibleForRoleIds,
     ...(values.startDate ? { startDate: values.startDate } : {}),
     ...(values.dueDate ? { dueDate: values.dueDate } : {}),
@@ -263,6 +267,7 @@ function buildUpdatePayload(
   numbers: ProjectFormNumbers,
   readyForExecutionTouched: boolean,
   untrackedActivitiesTouched: boolean,
+  isInternalTouched: boolean,
 ) {
   return {
     name: values.name,
@@ -278,6 +283,8 @@ function buildUpdatePayload(
     status: values.status,
     // Left out unless ticked by hand, so a status change lets the server set it.
     ...(readyForExecutionTouched ? { readyForExecution: values.readyForExecution } : {}),
+    // Left out unless ticked by hand, so a form opened from a stub cannot clear it.
+    ...(isInternalTouched ? { isInternal: values.isInternal } : {}),
     visibleForRoleIds: values.visibleForRoleIds,
     // Left out unless changed here, so a form opened from a stub cannot clear the set.
     ...(untrackedActivitiesTouched ? { untrackedActivityIds: values.untrackedActivityIds } : {}),
@@ -330,6 +337,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   /** The full project never arrived: the form holds a stub, and saving it would clear what the stub lacks. */
   const [editProjectLoadFailed, setEditProjectLoadFailed] = useState(false);
   const [readyForExecutionTouched, setReadyForExecutionTouched] = useState(false);
+  const [isInternalTouched, setIsInternalTouched] = useState(false);
   const [untrackedActivitiesTouched, setUntrackedActivitiesTouched] = useState(false);
   const [trackingActivities, setTrackingActivities] = useState<ActivityDto[]>([]);
   const [trackingActivitiesLoading, setTrackingActivitiesLoading] = useState(false);
@@ -420,6 +428,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     setEditProject(null);
     setEditProjectLoadFailed(false);
     setReadyForExecutionTouched(false);
+    setIsInternalTouched(false);
     setUntrackedActivitiesTouched(false);
     setPiecesByActivity(null);
 
@@ -815,7 +824,13 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     }
 
     const parsed = updateProjectSchema.safeParse(
-      buildUpdatePayload(values, numbers, readyForExecutionTouched, untrackedActivitiesTouched),
+      buildUpdatePayload(
+        values,
+        numbers,
+        readyForExecutionTouched,
+        untrackedActivitiesTouched,
+        isInternalTouched,
+      ),
     );
     if (!parsed.success) {
       setFieldErrors(mapZodFieldErrors(parsed.error));
@@ -1065,6 +1080,27 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             Proiectele gata de execuție apar angajaților în aplicația mobilă. La fixarea pe
             panou, la anularea fixării și la schimbarea statusului se setează automat: bifat
             dacă proiectul e fixat și în producție, altfel debifat. Poți schimba oricând manual.
+          </p>
+        </div>
+
+        <div>
+          <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              checked={values.isInternal}
+              disabled={isBusy}
+              onChange={(event) => {
+                updateField('isInternal', event.target.checked);
+                setIsInternalTouched(true);
+              }}
+              className="size-4 rounded border-border accent-accent"
+            />
+            Proiect intern
+          </label>
+          <p className="mt-1.5 text-xs text-text-muted">
+            Pentru orele care nu țin de nicio lucrare. Pe telefon apare tuturor angajaților la
+            „Fără proiect”, indiferent de bifa de mai sus și de funcții. Nu apare în lista de
+            proiecte, pe panou sau în rapoartele pe proiect; orele se numără normal la pontaj.
           </p>
         </div>
 

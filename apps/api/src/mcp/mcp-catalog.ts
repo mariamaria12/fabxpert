@@ -214,6 +214,10 @@ export const CATALOG: Record<EntityName, CatalogEntity> = {
       metri_sudura: float('weldLengthMeters', 'Metri liniari de sudură, când au fost măsurați.'),
       note: text('notes', 'Notele administratorilor despre proiect, text liber.'),
       gata_de_executie: flag('readyForExecution', 'Bifat „gata de execuție”.'),
+      intern: flag(
+        'isInternal',
+        'Proiect intern: ține orele care nu aparțin niciunei lucrări („Fără proiect” pe telefon). Nu e o lucrare, deci se lasă deoparte din analizele pe proiect și pe client.',
+      ),
       fixat_in_panou: flag('isPinned', 'Fixat în panou.'),
       coloana_panou: int('panouColumn', 'Coloana din panou.'),
       pozitie_panou: int('indexPanou', 'Poziția în coloana din panou.'),
@@ -297,6 +301,12 @@ export const CATALOG: Record<EntityName, CatalogEntity> = {
       culoare: text('color', 'Culoarea de afișare.'),
       activa: flag('isActive', 'Activa.'),
       se_bifeaza_pe_ansamble: flag('tracksAssemblies', 'La pontare se bifează ansamblele lucrate.'),
+      apare_in_hala: flag('showInWorkshop', 'Pe telefon apare la „În hală”.'),
+      apare_pe_santier: flag('showOnSite', 'Pe telefon apare la „Pe șantier”.'),
+      apare_fara_proiect: flag(
+        'showWithoutProject',
+        'Pe telefon apare la „Fără proiect” (ore pe proiectul intern).',
+      ),
       creat_la: createdAt,
       modificat_la: updatedAt,
     },

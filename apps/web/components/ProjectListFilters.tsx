@@ -36,6 +36,11 @@ export type ProjectListFiltersProps = {
   /** `null` = no filter; `true`/`false` = only ready / not ready. */
   readyForExecution: boolean | null;
   onReadyForExecutionChange: (value: boolean | null) => void;
+  /** Swaps the list to the internal projects; omit where they are never listed. */
+  internalOnly?: {
+    value: boolean;
+    onChange: (value: boolean) => void;
+  };
   search?: {
     value: string;
     onChange: (value: string) => void;
@@ -56,6 +61,7 @@ export function ProjectListFilters({
   onVisibilityChange,
   readyForExecution,
   onReadyForExecutionChange,
+  internalOnly,
   search,
   className,
   mobileOpen,
@@ -191,6 +197,19 @@ export function ProjectListFilters({
           />
         </div>
       </div>
+      )}
+
+      {showFilterControls && internalOnly && (
+        <label className="mt-3 inline-flex items-center gap-2 text-sm text-text-secondary">
+          <input
+            type="checkbox"
+            checked={internalOnly.value}
+            onChange={(event) => internalOnly.onChange(event.target.checked)}
+            className="size-4 rounded border-border accent-accent"
+          />
+          Interne
+          <span className="text-xs text-text-muted">proiectele pentru lucru fără proiect</span>
+        </label>
       )}
     </div>
   );

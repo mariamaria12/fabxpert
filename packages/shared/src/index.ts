@@ -14,6 +14,7 @@ export type { MeResponse } from './api/auth';
 export {
   getActiveProjectsReport,
   getActivityNorms,
+  getNoProjectHoursReport,
   getProductivityReport,
   getProjectReport,
 } from './api/reports';
@@ -43,6 +44,8 @@ export type {
   ActiveProjectsReportResponse,
   ActivityNormRow,
   ActivityNormsResponse,
+  NoProjectActivityRow,
+  NoProjectHoursResponse,
 } from './dto/report.dto';
 export {
   listCompanies,
@@ -698,6 +701,13 @@ export {
 } from './projectComplexity';
 export type { ProjectComplexityLevel } from './projectComplexity';
 export { normalizeProfileKey, toProfileKey } from './steelProfile';
+export {
+  WORK_PLACES,
+  WORK_PLACE_LABELS,
+  availableWorkPlaces,
+  isActivityShownAt,
+} from './workPlace';
+export type { WorkPlace } from './workPlace';
 export { parseTsvRows } from './tsv';
 export type { TimesheetAssemblyDto, TimesheetAssemblyInput } from './dto/timesheet.dto';
 export { timesheetAssemblyInputSchema } from './dto/timesheet.dto';

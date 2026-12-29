@@ -21,6 +21,9 @@ function toActivityDto(activity: Activity): ActivityDto {
     color: activity.color,
     isActive: activity.isActive,
     tracksAssemblies: activity.tracksAssemblies,
+    showInWorkshop: activity.showInWorkshop,
+    showOnSite: activity.showOnSite,
+    showWithoutProject: activity.showWithoutProject,
     createdAt: activity.createdAt.toISOString(),
     updatedAt: activity.updatedAt.toISOString(),
   };
@@ -68,6 +71,13 @@ export class ActivityService {
             // Recreated with the step on or off: that choice wins over the old row's.
             ...(input.tracksAssemblies !== undefined
               ? { tracksAssemblies: input.tracksAssemblies }
+              : {}),
+            ...(input.showInWorkshop !== undefined
+              ? { showInWorkshop: input.showInWorkshop }
+              : {}),
+            ...(input.showOnSite !== undefined ? { showOnSite: input.showOnSite } : {}),
+            ...(input.showWithoutProject !== undefined
+              ? { showWithoutProject: input.showWithoutProject }
               : {}),
           },
         }),

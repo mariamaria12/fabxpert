@@ -40,6 +40,8 @@ export type ProjectSummarySqlRow = {
   activityTracksAssemblies?: boolean | null;
   minutes: number | bigint;
   projectStatus?: string;
+  /** Only the period summary selects it; a pinned card is never internal. */
+  projectIsInternal?: boolean;
   projectStartDate?: Date | null;
   projectDueDate?: Date | null;
 };
@@ -163,6 +165,7 @@ export function buildProjectSummaryQuery(
       p.code AS "projectCode",
       p.color AS "projectColor",
       p.status AS "projectStatus",
+      p."isInternal" AS "projectIsInternal",
       c.id AS "companyId",
       c.name AS "companyName",
       t."activityId" AS "activityId",
@@ -186,6 +189,7 @@ export function buildProjectSummaryQuery(
       p.code,
       p.color,
       p.status,
+      p."isInternal",
       c.id,
       c.name,
       t."activityId",
@@ -461,6 +465,7 @@ function upsertProjectRow(
       code: row.projectCode,
       color: row.projectColor,
       status: row.projectStatus as ProjectStatus,
+      isInternal: row.projectIsInternal === true,
       company: { id: row.companyId, name: row.companyName },
       progressPercent: null,
       totalMinutes: 0,

@@ -79,6 +79,7 @@ export function buildProjectAggregateQuery(from: Date, toExclusive: Date): Prism
         WHERE pe.id = t."personId" AND pe."deletedAt" IS NULL
       )
     WHERE p."deletedAt" IS NULL
+      AND NOT p."isInternal"
       AND p.status IN (${completedStatuses})
       AND p."completedAt" >= ${from}
       AND p."completedAt" < ${toExclusive}
@@ -102,6 +103,7 @@ export function buildActivityAggregateQuery(from: Date, toExclusive: Date): Pris
     INNER JOIN persons pe ON pe.id = t."personId" AND pe."deletedAt" IS NULL
     INNER JOIN projects p ON p.id = t."projectId"
       AND p."deletedAt" IS NULL
+      AND NOT p."isInternal"
       AND p.status IN (${completedStatuses})
       AND p."completedAt" >= ${from}
       AND p."completedAt" < ${toExclusive}

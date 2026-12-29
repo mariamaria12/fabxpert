@@ -141,6 +141,12 @@ model Activity {
   /// A flag rather than a hardcoded name list, because activity rows are
   /// renamed at runtime and the feature must not switch off silently.
   tracksAssemblies Boolean   @default(false)
+  /// Where the mobile app offers the activity, one flag per answer to "Unde
+  /// lucrezi?". Only narrows the worker's list: the web lists every activity and
+  /// the API accepts any of them on any project.
+  showInWorkshop     Boolean @default(true)
+  showOnSite         Boolean @default(false)
+  showWithoutProject Boolean @default(false)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
@@ -325,6 +331,12 @@ model Project {
   /// is in an interval when `completedAt` falls inside it.
   completedAt       DateTime?
   readyForExecution Boolean       @default(false)
+  /// Work that belongs to no job (transport, cleaning, small repairs) is logged
+  /// on an internal project, so a timesheet always has a project. Every worker
+  /// can log on it whatever `readyForExecution` and the role visibility say,
+  /// and it stays out of the project list, the panou cards and the per-project
+  /// and per-client reports.
+  isInternal        Boolean       @default(false)
   isPinned          Boolean       @default(false)
   indexPanou        Int?
   panouColumn       Int?

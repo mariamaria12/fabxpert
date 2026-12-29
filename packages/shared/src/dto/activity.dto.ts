@@ -9,6 +9,10 @@ export const createActivitySchema = z.object({
   isActive: z.boolean().optional(),
   color: hexColorSchema.optional(),
   tracksAssemblies: z.boolean().optional(),
+  /** Where the mobile app offers it; see WorkPlace. New activities start in the workshop only. */
+  showInWorkshop: z.boolean().optional(),
+  showOnSite: z.boolean().optional(),
+  showWithoutProject: z.boolean().optional(),
 });
 
 export const updateActivitySchema = createActivitySchema
@@ -33,6 +37,12 @@ export type ActivityDto = {
   isActive: boolean;
   /** Logging this activity asks which assemblies were worked on. */
   tracksAssemblies: boolean;
+  /** Offered in the mobile app when the worker is in the workshop. */
+  showInWorkshop: boolean;
+  /** Offered when the worker is on site. */
+  showOnSite: boolean;
+  /** Offered for work that belongs to no project. */
+  showWithoutProject: boolean;
   createdAt: string;
   updatedAt: string;
 };

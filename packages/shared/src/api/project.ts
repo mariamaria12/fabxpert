@@ -46,6 +46,8 @@ export interface ListProjectsParams {
   sortOrder?: SortOrder;
   /** Omit role visibility join — faster for read-only lists (Panou, lookups). */
   compact?: boolean;
+  /** Left out, the list holds jobs only; `only` is the internal projects, `include` both. */
+  internal?: 'only' | 'include';
 }
 
 export function listProjects(params: ListProjectsParams = {}) {
@@ -83,6 +85,9 @@ export function listProjects(params: ListProjectsParams = {}) {
   }
   if (params.compact) {
     searchParams.set('compact', 'true');
+  }
+  if (params.internal) {
+    searchParams.set('internal', params.internal);
   }
   const query = searchParams.toString();
   return request<PaginatedResponse<ProjectDto>>(`/projects${query ? `?${query}` : ''}`);

@@ -34,7 +34,7 @@ import { parsePagination } from '../common/pagination/parse-pagination.util';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { ProjectAvailabilityEventsService } from './project-availability-events.service';
-import { ProjectService } from './project.service';
+import { ProjectService, type InternalProjectsFilter } from './project.service';
 
 const idParamSchema = z.string().trim().min(1);
 const statusGroupSchema = z.enum(['in_progress', 'completed']);
@@ -183,6 +183,14 @@ export class ProjectController {
       }
     }
 
+    let internal: InternalProjectsFilter | undefined;
+    if (query.internal !== undefined && query.internal !== '') {
+      if (query.internal !== 'only' && query.internal !== 'include') {
+        throw new BadRequestException('Invalid internal');
+      }
+      internal = query.internal;
+    }
+
     return this.projectService.findAll(
       parsePagination(query),
       search,
@@ -193,6 +201,7 @@ export class ProjectController {
       statuses,
       visibleFor,
       readyForExecution,
+      internal,
     );
   }
 

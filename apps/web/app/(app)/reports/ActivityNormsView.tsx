@@ -4,7 +4,7 @@ import { getActivityNorms, type ActivityNormsResponse } from '@fabxpert/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { filterChipClassName } from '@/components/filterChipStyles';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
-import { EmptyHint, SectionCard } from './ReportSection';
+import { EmptyHint, Kpi, SectionCard } from './ReportSection';
 import { paletteColor } from './reportColors';
 import { formatHours, formatHoursPerTon, formatRangeLabel } from './reportsFormat';
 
@@ -14,20 +14,6 @@ const DEFAULT_TONS = '10';
 
 const tonsFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 1 });
 const hoursFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 });
-
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-lg border border-border-subtle bg-surface px-3 py-2">
-      <div className="truncate text-[11px] leading-tight text-text-muted">{label}</div>
-      <div className="mt-0.5 flex items-baseline gap-1.5">
-        <span className="text-2xl font-semibold tabular-nums leading-none text-text-primary">
-          {value}
-        </span>
-        {sub && <span className="text-[10px] text-text-muted">{sub}</span>}
-      </div>
-    </div>
-  );
-}
 
 /** The tonnage the norms are projected onto; empty until it parses as a number. */
 function parseTons(value: string): number | null {

@@ -1057,11 +1057,17 @@ export class TimesheetService {
         ...notDeleted(),
         ...(requireEmployeeVisibility && visibility
           ? {
-              readyForExecution: true,
-              ...buildEmployeeRoleVisibilityWhere(
-                visibility.employeeRoleId,
-                visibility.restrictedProjects,
-              ),
+              // Work outside any job is open to every employee.
+              OR: [
+                { isInternal: true },
+                {
+                  readyForExecution: true,
+                  ...buildEmployeeRoleVisibilityWhere(
+                    visibility.employeeRoleId,
+                    visibility.restrictedProjects,
+                  ),
+                },
+              ],
             }
           : {}),
       },

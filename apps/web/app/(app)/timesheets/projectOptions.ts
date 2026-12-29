@@ -23,5 +23,6 @@ export function toProjectOption(project: ProjectDto): SearchableSelectOption {
 
 /** Every project, whatever its status — old pontaje point at finished ones too. */
 export function loadAllProjects(): Promise<ProjectDto[]> {
-  return loadAllPages((page, pageSize) => listProjects({ page, pageSize, compact: true }));
+  return loadAllPages((page, pageSize) => listProjects({ page, pageSize, compact: true, internal: 'include' }),
+  );
 }

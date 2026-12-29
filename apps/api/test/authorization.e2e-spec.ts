@@ -250,6 +250,7 @@ describe('Authorization (e2e)', () => {
         'denumireLucrare',
         'finisaj',
         'id',
+        'isInternal',
         'name',
         'notes',
         'untrackedActivityIds',

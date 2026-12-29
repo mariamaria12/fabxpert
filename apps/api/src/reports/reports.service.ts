@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   ActiveProjectsReportResponse,
   ActivityNormsResponse,
+  NoProjectHoursResponse,
   ProductivityReportResponse,
   ProjectReportResponse,
 } from '@fabxpert/shared/dto/report.dto';
@@ -45,6 +46,15 @@ import {
   type NormActivitySqlRow,
   type NormProjectSqlRow,
 } from './reports-norms.util';
+
+import {
+  buildLoggedDaysQuery,
+  buildNoProjectDaysQuery,
+  shapeNoProjectHours,
+  type LoggedDaySqlRow,
+  type NoProjectDaySqlRow,
+  type ResolvedMonthsWindow,
+} from './reports-no-project.util';
 
 type CacheEntry = { expiresAt: number; value: ProductivityReportResponse };
 
@@ -178,6 +188,21 @@ export class ReportsService {
     ]);
 
     return shapeActivityNorms(window, projectRows, activityRows);
+  }
+
+  /** Hours logged outside any job, per activity and month. */
+  async getNoProjectHours(window: ResolvedMonthsWindow): Promise<NoProjectHoursResponse> {
+    const [internalProjectCount, noProjectRows, loggedRows] = await Promise.all([
+      this.prisma.project.count({ where: { isInternal: true, deletedAt: null } }),
+      this.prisma.$queryRaw<NoProjectDaySqlRow[]>(
+        buildNoProjectDaysQuery(window.from, window.toExclusive),
+      ),
+      this.prisma.$queryRaw<LoggedDaySqlRow[]>(
+        buildLoggedDaysQuery(window.from, window.toExclusive),
+      ),
+    ]);
+
+    return shapeNoProjectHours(window, internalProjectCount, noProjectRows, loggedRows);
   }
 
   /**

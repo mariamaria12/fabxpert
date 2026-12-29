@@ -2,6 +2,7 @@ import { request } from './client';
 import type {
   ActiveProjectsReportResponse,
   ActivityNormsResponse,
+  NoProjectHoursResponse,
   ProductivityReportResponse,
   ProjectReportResponse,
 } from '../dto/report.dto';
@@ -38,4 +39,9 @@ export function getActiveProjectsReport() {
 /** Hours per ton by activity, over the last `months` months of deliveries. */
 export function getActivityNorms(months: number) {
   return request<ActivityNormsResponse>(`/reports/norms?months=${months}`);
+}
+
+/** Hours outside any job, per activity, over the last `months` months. */
+export function getNoProjectHoursReport(months: number) {
+  return request<NoProjectHoursResponse>(`/reports/no-project-hours?months=${months}`);
 }

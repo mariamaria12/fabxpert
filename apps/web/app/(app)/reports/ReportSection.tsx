@@ -29,6 +29,21 @@ export function SectionCard({
   );
 }
 
+/** One headline figure, with what it measures above it. */
+export function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface px-3 py-2">
+      <div className="truncate text-[11px] leading-tight text-text-muted">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-1.5">
+        <span className="text-2xl font-semibold tabular-nums leading-none text-text-primary">
+          {value}
+        </span>
+        {sub && <span className="text-[10px] text-text-muted">{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
 export function EmptyHint({ children }: { children: ReactNode }) {
   return <p className="py-4 text-center text-xs text-text-muted">{children}</p>;
 }

@@ -724,11 +724,17 @@ export class AssemblyService {
       where: {
         id: projectId,
         ...notDeleted(),
-        readyForExecution: true,
-        ...buildEmployeeRoleVisibilityWhere(
-          visibility.employeeRoleId,
-          visibility.restrictedProjects,
-        ),
+        // The same rule as for logging time: an internal project is open to everyone.
+        OR: [
+          { isInternal: true },
+          {
+            readyForExecution: true,
+            ...buildEmployeeRoleVisibilityWhere(
+              visibility.employeeRoleId,
+              visibility.restrictedProjects,
+            ),
+          },
+        ],
       },
       select: { id: true },
     });

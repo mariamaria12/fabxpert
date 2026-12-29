@@ -99,6 +99,26 @@ export function formatPct(pct: number | null): string {
   return pct === null ? '—' : `${pct}%`;
 }
 
+const upToOneDecimalFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 1 });
+
+/** Hours to one decimal ("12,5h"), for tables where half an hour still shows. */
+export function formatHoursOneDecimal(minutes: number): string {
+  return `${upToOneDecimalFormat.format(minutes / 60)}h`;
+}
+
+/** One quantity as a share of another ("7,4%"); a dash when there is nothing to divide by. */
+export function formatShare(part: number, whole: number): string {
+  return whole > 0 ? `${upToOneDecimalFormat.format((part / whole) * 100)}%` : '—';
+}
+
+/** "dec. 26" for a `YYYY-MM` month. */
+export function formatMonthLabel(month: string): string {
+  const [year, monthNumber] = month.split('-').map((part) => Number.parseInt(part, 10));
+  return new Intl.DateTimeFormat('ro-RO', { month: 'short', year: '2-digit' }).format(
+    new Date(year, monthNumber - 1, 1),
+  );
+}
+
 /** The norm itself: "14,2 h/t". */
 export function formatHoursPerTon(value: number | null): string {
   return value === null ? '—' : `${oneDecimalFormat.format(value)} h/t`;

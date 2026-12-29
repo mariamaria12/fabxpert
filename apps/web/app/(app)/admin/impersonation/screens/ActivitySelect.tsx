@@ -1,4 +1,9 @@
-import { activityTracksAssembliesOnProject, type ActivityDto } from '@fabxpert/shared';
+import {
+  activityTracksAssembliesOnProject,
+  isActivityShownAt,
+  type ActivityDto,
+  type WorkPlace,
+} from '@fabxpert/shared';
 import { ActivityListSkeleton } from './skeletons/OptionListSkeleton';
 import { useMobileLookupCache } from '../context/MobileLookupCacheContext';
 import { ActivityDot } from './ActivityDot';
@@ -6,6 +11,12 @@ import { ActivityDot } from './ActivityDot';
 interface ActivitySelectProps {
   /** Activities the chosen project logs with hours only — no assemblies chip. */
   untrackedActivityIds: string[];
+  /** Only the activities set up for this place are listed. */
+  place: WorkPlace;
+  /** "Fără proiect" has no project step, so the activity is the first one. */
+  stepLabel?: string;
+  /** Rendered inside the home screen, which brings its own wrapper. */
+  embedded?: boolean;
   onChoose: (activity: ActivityDto) => void;
 }
 
@@ -51,22 +62,31 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
   );
 }
 
-export function ActivitySelect({ untrackedActivityIds, onChoose }: ActivitySelectProps) {
+export function ActivitySelect({
+  untrackedActivityIds,
+  place,
+  stepLabel = 'PASUL 2',
+  embedded = false,
+  onChoose,
+}: ActivitySelectProps) {
   const {
-    activities,
+    activities: allActivities,
     activitiesError,
     isFetchingActivities,
     refreshActivities,
   } = useMobileLookupCache();
+  const activities = allActivities.filter((activity) => isActivityShownAt(activity, place));
+  // Assemblies are picked in the workshop only.
+  const showAssemblyChip = place === 'workshop';
 
-  const showSkeleton = isFetchingActivities && activities.length === 0 && !activitiesError;
+  const showSkeleton = isFetchingActivities && allActivities.length === 0 && !activitiesError;
   const showList = !activitiesError && activities.length > 0;
   const showError = !isFetchingActivities && Boolean(activitiesError);
   const showEmpty = !isFetchingActivities && !activitiesError && activities.length === 0;
 
-  return (
-    <div className="flow-content">
-      <p className="flow-step-label">PASUL 2</p>
+  const content = (
+    <>
+      <p className="flow-step-label">{stepLabel}</p>
       <div className="flow-heading-row">
         <h2 className="flow-heading">Alege activitatea</h2>
         <button
@@ -108,7 +128,8 @@ export function ActivitySelect({ untrackedActivityIds, onChoose }: ActivitySelec
                 <span className="option-row-body">
                   <span className="option-row-title">{activity.name}</span>
                 </span>
-                {activityTracksAssembliesOnProject(activity, untrackedActivityIds) ? (
+                {showAssemblyChip &&
+                activityTracksAssembliesOnProject(activity, untrackedActivityIds) ? (
                   <span className="assembly-chip assembly-chip-tracks">ansamble</span>
                 ) : null}
               </button>
@@ -116,6 +137,8 @@ export function ActivitySelect({ untrackedActivityIds, onChoose }: ActivitySelec
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
+
+  return embedded ? content : <div className="flow-content">{content}</div>;
 }

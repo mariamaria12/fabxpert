@@ -58,6 +58,7 @@ export function buildActiveProjectsQuery(): Prisma.Sql {
         WHERE pe.id = t."personId" AND pe."deletedAt" IS NULL
       )
     WHERE p."deletedAt" IS NULL
+      AND NOT p."isInternal"
       AND p.status IN (${activeStatuses})
     GROUP BY p.id, c.name
   `;

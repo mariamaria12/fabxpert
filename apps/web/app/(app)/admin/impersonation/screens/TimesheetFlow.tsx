@@ -1,4 +1,9 @@
-import { activityTracksAssembliesOnProject, assemblyRemainingForActivity } from '@fabxpert/shared';
+import {
+  WORK_PLACE_LABELS,
+  activityTracksAssembliesOnProject,
+  assemblyRemainingForActivity,
+  availableWorkPlaces,
+} from '@fabxpert/shared';
 import type {
   ActivityDto,
   LeaveRequestDto,
@@ -6,6 +11,7 @@ import type {
   ProjectAssemblyDto,
   ProjectOptionDto,
   TimesheetDto,
+  WorkPlace,
 } from '@fabxpert/shared';
 import { useCallback, useRef, useState } from 'react';
 import { ActivitySelect } from './ActivitySelect';
@@ -19,6 +25,7 @@ import { MyTimesheets } from './MyTimesheets';
 import { ProjectSelect } from './ProjectSelect';
 import { TimeEntry, type TimeEntryDraft } from './TimeEntry';
 import { TimesheetEdit } from './TimesheetEdit';
+import { useMobileLookupCache } from '../context/MobileLookupCacheContext';
 import { useProjectAssemblies } from '../hooks/useProjectAssemblies';
 import type { FlowStep } from '../types/flow';
 import { countWithNoun, type AssemblySelection } from '../utils/assemblyUtils';
@@ -32,6 +39,15 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   const [step, setStep] = useState<FlowStep>('selectProject');
   const [selectedProject, setSelectedProject] = useState<ProjectOptionDto | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<ActivityDto | null>(null);
+  const { activities, projects } = useMobileLookupCache();
+  /** Where hours outside any job go; the first one, should there ever be several. */
+  const internalProject = projects.find((project) => project.isInternal) ?? null;
+  const workPlaces = availableWorkPlaces(activities, internalProject !== null);
+  // Mobile remembers the place on the phone. Here it starts in the workshop each
+  // time: the admin's browser is not the worker's phone.
+  const [chosenWorkPlace, setChosenWorkPlace] = useState<WorkPlace>('workshop');
+  // A remembered place that is no longer on offer falls back to the workshop.
+  const workPlace = workPlaces.includes(chosenWorkPlace) ? chosenWorkPlace : 'workshop';
   const [assemblySelection, setAssemblySelection] = useState<AssemblySelection[]>([]);
   /** Last piece count per assembly id, so picking one again brings its count back. */
   const lastQuantities = useRef(new Map<string, number>());
@@ -40,7 +56,10 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   const [editingTimesheet, setEditingTimesheet] = useState<TimesheetDto | null>(null);
   const [editingLeaveRequest, setEditingLeaveRequest] = useState<LeaveRequestDto | null>(null);
   const [leaveListRefreshToken, setLeaveListRefreshToken] = useState(0);
-  const projectAssemblies = useProjectAssemblies(selectedProject?.id ?? null);
+  // Only the workshop has an assembly step, so only there is the list worth fetching.
+  const projectAssemblies = useProjectAssemblies(
+    workPlace === 'workshop' ? (selectedProject?.id ?? null) : null,
+  );
   /** Date, hours and notes of the pontaj being added; a ref, nothing renders from it. */
   const timeEntryDraft = useRef<TimeEntryDraft | null>(null);
   const handleTimeEntryDraftChange = useCallback((draft: TimeEntryDraft) => {
@@ -66,6 +85,24 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     resetToProjectSelect();
   }, [step, resetToProjectSelect]);
 
+  function handleWorkPlaceChange(place: WorkPlace) {
+    setChosenWorkPlace(place);
+  }
+
+  /** "Fără proiect": no project step, the hours go on the internal project. */
+  function handleActivityChosenWithoutProject(activity: ActivityDto) {
+    if (!internalProject) {
+      return;
+    }
+    setSelectedProject(internalProject);
+    setSelectedActivity(activity);
+    setAssemblySelection([]);
+    setProjectHasAssemblyList(false);
+    lastQuantities.current.clear();
+    timeEntryDraft.current = null;
+    setStep('timeEntry');
+  }
+
   function handleProjectChosen(project: ProjectOptionDto) {
     setSelectedProject(project);
     setSelectedActivity(null);
@@ -79,6 +116,10 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
    * step off for itself. Cached project lists from before the field read as none.
    */
   function asksForAssemblies(activity: ActivityDto): boolean {
+    // Assemblies are picked in the workshop only.
+    if (workPlace !== 'workshop') {
+      return false;
+    }
     return activityTracksAssembliesOnProject(activity, selectedProject?.untrackedActivityIds ?? []);
   }
 
@@ -179,6 +220,11 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   function handleBackFromTimeEntry() {
     if (selectedActivity && asksForAssemblies(selectedActivity) && projectHasAssemblyList) {
       setStep(assemblySelection.length > 0 ? 'assemblyQuantities' : 'selectAssemblies');
+      return;
+    }
+
+    if (workPlace === 'noProject') {
+      resetToProjectSelect();
       return;
     }
 
@@ -311,8 +357,16 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
 
       {showFlowSubHeader && step !== 'editTimesheet' && selectedProject ? (
         <ContextSubHeader
-          projectCode={selectedProject.code}
-          companyName={selectedProject.company.name}
+          projectCode={
+            workPlace === 'noProject'
+              ? WORK_PLACE_LABELS.noProject
+              : workPlace === 'site'
+                ? `${selectedProject.code} · ${WORK_PLACE_LABELS.site}`
+                : selectedProject.code
+          }
+          companyName={
+            workPlace === 'noProject' ? selectedProject.name : selectedProject.company.name
+          }
           projectColor={selectedProject.color}
           activityName={flowActivityLabel}
           showBack
@@ -324,7 +378,11 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
         {step === 'selectProject' ? (
           <ProjectSelect
             user={user}
+            places={workPlaces}
+            place={workPlace}
+            onPlaceChange={handleWorkPlaceChange}
             onChoose={handleProjectChosen}
+            onChooseActivityWithoutProject={handleActivityChosenWithoutProject}
             onOpenMyTimesheets={handleOpenMyTimesheets}
           />
         ) : null}
@@ -332,6 +390,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
         {step === 'selectActivity' && selectedProject ? (
           <ActivitySelect
             untrackedActivityIds={selectedProject?.untrackedActivityIds ?? []}
+            place={workPlace}
             onChoose={handleActivityChosen}
           />
         ) : null}

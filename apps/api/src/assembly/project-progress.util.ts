@@ -72,6 +72,7 @@ export async function recalibrateProjectProgress(db: Db): Promise<StoredProgress
         GROUP BY pa."projectId"
       ) list ON list."projectId" = p.id
       WHERE p."deletedAt" IS NULL
+        AND NOT p."isInternal"
         AND p.status IN (${completedStatuses})
         AND p."completedAt" >= ${since}
     `),
@@ -81,6 +82,7 @@ export async function recalibrateProjectProgress(db: Db): Promise<StoredProgress
       INNER JOIN persons pe ON pe.id = t."personId" AND pe."deletedAt" IS NULL
       INNER JOIN projects p ON p.id = t."projectId"
         AND p."deletedAt" IS NULL
+        AND NOT p."isInternal"
         AND p.status IN (${completedStatuses})
         AND p."completedAt" >= ${since}
       INNER JOIN activities a ON a.id = t."activityId"

@@ -216,6 +216,8 @@ export type ProjectSummaryProjectRow = {
   code: string;
   color: string | null;
   status: ProjectStatus;
+  /** Hours outside any job; the panou shows the row as "Lucru fără proiect". */
+  isInternal: boolean;
   company: { id: string; name: string };
   /**
    * Progress on the assembly list, 0–100 (see projectProgressPercent) — the

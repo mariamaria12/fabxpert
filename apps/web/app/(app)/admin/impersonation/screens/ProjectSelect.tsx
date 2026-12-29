@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { FinisajBadge } from '@/components/FinisajBadge';
 import { NotesText } from './NotesText';
-import type { MeResponse, ProjectOptionDto } from '@fabxpert/shared';
+import type { ActivityDto, MeResponse, ProjectOptionDto, WorkPlace } from '@fabxpert/shared';
+import { ActivitySelect } from './ActivitySelect';
+import { WorkPlaceSelect } from './WorkPlaceSelect';
 import { useMobileLookupCache } from '../context/MobileLookupCacheContext';
 import {
   ProjectListSkeleton,
@@ -13,7 +15,13 @@ import { projectOptionTintStyle } from '../utils/colorUtils';
 
 interface ProjectSelectProps {
   user: MeResponse;
+  /** The places on offer; the question is asked only when there is more than one. */
+  places: WorkPlace[];
+  place: WorkPlace;
+  onPlaceChange: (place: WorkPlace) => void;
   onChoose: (project: ProjectOptionDto) => void;
+  /** "Fără proiect": the activity is picked right here, with no project step. */
+  onChooseActivityWithoutProject: (activity: ActivityDto) => void;
   onOpenMyTimesheets: () => void;
 }
 
@@ -111,9 +119,17 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
   );
 }
 
-export function ProjectSelect({ user, onChoose, onOpenMyTimesheets }: ProjectSelectProps) {
+export function ProjectSelect({
+  user,
+  places,
+  place,
+  onPlaceChange,
+  onChoose,
+  onChooseActivityWithoutProject,
+  onOpenMyTimesheets,
+}: ProjectSelectProps) {
   const {
-    projects,
+    projects: availableProjects,
     projectsError,
     isFetchingProjects,
     refreshProjects,
@@ -122,6 +138,9 @@ export function ProjectSelect({ user, onChoose, onOpenMyTimesheets }: ProjectSel
     isFetchingMyTimesheetsPage1,
     refreshMyTimesheetsPage1,
   } = useMobileLookupCache();
+
+  // Internal projects are reached through "Fără proiect", never picked from the list.
+  const projects = availableProjects.filter((project) => !project.isInternal);
 
   // One notes panel open at a time keeps the list quiet.
   const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
@@ -167,6 +186,20 @@ export function ProjectSelect({ user, onChoose, onOpenMyTimesheets }: ProjectSel
         </button>
       )}
 
+      {places.length > 1 && (
+        <WorkPlaceSelect places={places} value={place} onChange={onPlaceChange} />
+      )}
+
+      {place === 'noProject' ? (
+        <ActivitySelect
+          untrackedActivityIds={[]}
+          place="noProject"
+          stepLabel="PASUL 1"
+          embedded
+          onChoose={onChooseActivityWithoutProject}
+        />
+      ) : (
+      <>
       <p className="flow-step-label">PASUL 1</p>
       <div className="flow-heading-row">
         <h2 className="flow-heading">Alege proiectul</h2>
@@ -275,6 +308,8 @@ export function ProjectSelect({ user, onChoose, onOpenMyTimesheets }: ProjectSel
             );
           })}
         </ul>
+      )}
+      </>
       )}
     </div>
   );

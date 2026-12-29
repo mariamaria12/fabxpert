@@ -2,6 +2,7 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ReportsService } from './reports.service';
 import { parseNormsWindow, parseReportPeriodQuery } from './report-period.util';
+import { parseNoProjectWindow } from './reports-no-project.util';
 
 @Controller('reports')
 export class ReportsController {
@@ -24,6 +25,12 @@ export class ReportsController {
   @Roles('ADMIN')
   norms(@Query('months') months?: string) {
     return this.reportsService.getActivityNorms(parseNormsWindow(months));
+  }
+
+  @Get('no-project-hours')
+  @Roles('ADMIN')
+  noProjectHours(@Query('months') months?: string) {
+    return this.reportsService.getNoProjectHours(parseNoProjectWindow(months));
   }
 
   @Get('projects/:projectId')
