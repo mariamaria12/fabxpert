@@ -37,6 +37,8 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   const [selectedProject, setSelectedProject] = useState<ProjectOptionDto | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<ActivityDto | null>(null);
   const [assemblySelection, setAssemblySelection] = useState<AssemblySelection[]>([]);
+  /** Last piece count per assembly id, so picking one again brings its count back. */
+  const lastQuantities = useRef(new Map<string, number>());
   /** False once the picker reports the project has no assembly list at all. */
   const [projectHasAssemblyList, setProjectHasAssemblyList] = useState(true);
   const [editingTimesheet, setEditingTimesheet] = useState<TimesheetDto | null>(null);
@@ -58,6 +60,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     setProjectHasAssemblyList(true);
     setEditingTimesheet(null);
     setEditingLeaveRequest(null);
+    lastQuantities.current.clear();
     timeEntryDraft.current = null;
   }, []);
 
@@ -98,6 +101,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   function handleActivityChosen(activity: ActivityDto) {
     setSelectedActivity(activity);
     setAssemblySelection([]);
+    lastQuantities.current.clear();
     timeEntryDraft.current = null;
 
     // A list that failed to load is not an empty one: the picker shows the
@@ -117,15 +121,25 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   }
 
   function handleToggleAssembly(assembly: ProjectAssemblyDto) {
+    const capacity = selectedActivity
+      ? assemblyRemainingForActivity(assembly, selectedActivity.id)
+      : 1;
+    // Never back to zero: picking an assembly means at least one piece.
+    const quantity = Math.max(
+      1,
+      Math.min(lastQuantities.current.get(assembly.id) ?? 1, capacity),
+    );
+
     setAssemblySelection((current) =>
       current.some((entry) => entry.assembly.id === assembly.id)
         ? current.filter((entry) => entry.assembly.id !== assembly.id)
-        : [...current, { assembly, quantity: 1 }],
+        : [...current, { assembly, quantity }],
     );
   }
 
   /** Never more pieces than the list still has open for this activity. */
   function handleChangeAssemblyQuantity(assemblyId: string, quantity: number) {
+    lastQuantities.current.set(assemblyId, quantity);
     setAssemblySelection((current) =>
       current.map((entry) => {
         if (entry.assembly.id !== assemblyId || !selectedActivity) {
