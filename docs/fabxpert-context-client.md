@@ -1,6 +1,33 @@
 # FabXpert — contextul complet al aplicației
 
-> Document de context pentru beneficiar. Scopul lui: încărcat într-un asistent AI (Claude), îi dă acestuia tot ce trebuie să știe despre FabXpert, ca să te ajute să formulezi cereri de funcționalități clare și realiste către echipa de dezvoltare. Reflectă starea aplicației la **4 noiembrie 2026**.
+> Document de context pentru beneficiar. Scopul lui: încărcat într-un asistent AI (Claude), îi dă acestuia tot ce trebuie să știe despre FabXpert, ca să te ajute să formulezi cereri de funcționalități clare și realiste către echipa de dezvoltare. Reflectă starea aplicației la **29 decembrie 2026** și înlocuiește versiunea din 4 noiembrie 2026.
+
+---
+
+## 0. Ce s-a schimbat față de versiunea din 4 noiembrie 2026
+
+**Funcționalități noi**
+- **Conector Claude**: un administrator își poate conecta contul Claude la FabXpert și poate întreba direct despre datele din aplicație, doar în citire (secțiunea 5.10).
+- **Sondaj de tip „Calendar”**: angajații aleg zilele de concediu pe un calendar, iar zilele alese devin cereri de concediu în așteptare (secțiunile 4.1 și 5.9).
+- **Descărcarea listei de ansamble** în Excel, cu bucățile făcute pe fiecare activitate și marcile finalizate evidențiate (5.3).
+- **Coloana „Ore logate”** în listele de proiecte (5.2, 5.3).
+- **Fixare pe Panou și defalcare pe activități direct din pagina Proiecte** (5.3).
+
+**Reguli schimbate**
+- **Orele de weekend se aprobă odată cu luna**, începând cu octombrie 2026; cine are doar ore de weekend apare și el la „Aprobări” (5.4, 6.6).
+- O lună se poate aproba **din ultima ei săptămână**, nu doar după ce s-a încheiat (5.4).
+- **Persoanele cu cont dezactivat** nu mai apar în formularele de adăugare și nici în lunile în care nu au nimic (5.4, 6.6).
+- **„Eficiență”** din fișa proiectului apare doar după finalizare (5.7).
+- **Proiectele finalizate** se ordonează după data finalizării (5.2, 5.3).
+- **Lipirea din Excel** la proiect nou citește coloanele registrului de comenzi (5.3).
+- **Numele și codurile rămase pe înregistrări șterse** au reguli clare (6.9).
+
+**Îmbunătățiri mai mici**
+- Căutarea proiectelor caută și în denumirea lucrării și nu ține cont de diacritice.
+- În mobil: durata acceptă mai multe forme de scriere, iar ce ai completat la „Adaugă timp” se păstrează când te întorci la bucăți.
+- „Loghează execuția” arată ansamblele terminate cu bifă verde și golește selecția după fiecare marcare.
+- Zilele de sâmbătă, sărbătoare și duminică au culori proprii în pontaj; sărbătorile legale sunt marcate în calendarul de concedii.
+- Explicațiile din „Ore suplimentare”, „Aprobări” și „Contabilitate” stau acum sub butonul de informații de lângă titlu.
 
 ---
 
@@ -16,7 +43,7 @@ Aplicația are **trei fețe**:
 |---|---|---|
 | **Aplicația web de administrare** („FabXpert Admin”) | administratori și personalul de birou | browser, desktop și telefon |
 | **Aplicația mobilă de pontaj** („FabXpert Time”) | muncitorii din producție | telefon, instalată ca PWA de pe ecranul principal |
-| **API-ul** | cele două aplicații de mai sus | server, invizibil pentru utilizatori |
+| **API-ul** | cele două aplicații de mai sus și conectorul Claude | server, invizibil pentru utilizatori |
 
 Limba interfeței este **româna** (cu diacritice). Codul sursă, baza de date și documentația tehnică sunt în engleză.
 
@@ -30,12 +57,13 @@ Limba interfeței este **româna** (cu diacritice). Codul sursă, baza de date �
 - **Contabilitate**: pontajul lunar în Excel, exact în formatul registrului contabililor.
 - **Rapoarte**: productivitate, proiecte active (ore consumate vs. execuție), normative ore/tonă pe activitate, fișa fiecărui proiect.
 - **Task-uri**: sarcini de birou între administratori, pe proiect, cu checklist, comentarii și notificări live.
-- **Comunicare**: sondaje către echipă, notificări push („Nu uita de pontaj”).
+- **Comunicare**: sondaje către echipă (cu opțiuni sau calendar de concediu), notificări push („Nu uita de pontaj”).
 - **Administrare**: utilizatori, roluri (funcții), activități, impersonarea unui angajat.
+- **Conector Claude**: administratorii pot pune întrebări în Claude despre datele din FabXpert; Claude doar citește, nu modifică nimic.
 
 ### 1.2 Ce NU face (încă)
 
-Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări, facturare, salarizare efectivă (aplicația produce doar documentele și listele aprobate), multi-firmă, integrare cu alte sisteme, funcții AI.
+Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări, facturare, salarizare efectivă (aplicația produce doar documentele și listele aprobate), multi-firmă, integrare cu alte sisteme în afară de conectorul Claude, funcții AI în interiorul aplicației.
 
 ---
 
@@ -61,12 +89,14 @@ Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări,
 | **Normă zilnică** | Ziua contractuală a persoanei (implicit 9h). Ce e peste normă e timp suplimentar. |
 | **Sold ore suplimentare** | Ore acumulate peste normă minus ore folosite și plătite. |
 | **Recuperare („Liber”)** | Concediu plătit din soldul de ore suplimentare, în zile sau în ore. |
-| **Decontare lunară** | Aprobarea orelor suplimentare ale unei luni: se plătesc sau se reportează. |
+| **Decontare lunară** | Aprobarea orelor suplimentare ale unei luni (se plătesc sau se reportează), împreună cu orele de weekend. |
 | **Office** | Conturi de birou: nu apar la „nu au pontat”. Adminii sunt automat Office. |
 | **Angajat extern (colaborator)** | Colaborator extern. Exclus din pontajul contabil și din decontarea orelor suplimentare. |
 | **Prezență automată** | Persoane care nu pontează (management, contabilitate): pontajul contabil le marchează prezente în fiecare zi lucrătoare fără concediu. |
 | **Impersonare** | Adminul vede și operează aplicația mobilă exact ca un anumit angajat. |
-| **Sondaj** | O întrebare cu opțiuni trimisă echipei, cu răspuns din telefon. |
+| **Sondaj** | O întrebare trimisă echipei, cu răspuns din telefon. Două tipuri: „Opțiuni” și „Calendar”. |
+| **Sondaj calendar** | Sondaj în care angajatul alege zile de concediu dintr-un interval; zilele devin cereri de concediu de odihnă în așteptare. |
+| **Conector Claude** | Legătura prin care contul Claude al unui administrator citește date din FabXpert. |
 | **Task** | Sarcină de birou între administratori, legată de un proiect. |
 
 ---
@@ -79,6 +109,7 @@ Există **două roluri**:
 - Acces complet la aplicația web.
 - Poate ponta în numele oricui, poate edita orice pontaj din orice zi, pe orice proiect.
 - Aprobă concedii și ore suplimentare, generează documente, administrează utilizatori și liste.
+- Poate conecta Claude la FabXpert (doar administratorii pot).
 - Nu poate intra în aplicația mobilă (mesaj: „Acest cont este pentru aplicația de administrare.”).
 
 **EMPLOYEE (angajat)**
@@ -91,7 +122,7 @@ Nu există alte niveluri (ex. „șef de echipă”, „contabil”, „doar cit
 
 Steaguri suplimentare pe cont (bifate de admin): **Activ**, **Office**, **Prezență automată**, **Angajat extern**, **Vede doar proiecte alocate specific** (ascunde proiectele marcate „Toți”; vede doar pe cele alocate explicit funcției lui).
 
-Sesiunea se ține într-un cookie securizat. „Ține-mă minte” păstrează sesiunea 30 de zile (admin) sau 365 de zile (angajat); fără bifă, o zi. Dezactivarea unui cont îl deconectează imediat, inclusiv fluxurile live.
+Sesiunea se ține într-un cookie securizat. „Ține-mă minte” păstrează sesiunea 30 de zile (admin) sau 365 de zile (angajat); fără bifă, o zi. Dezactivarea unui cont îl deconectează imediat, inclusiv fluxurile live și conexiunea Claude.
 
 ---
 
@@ -122,8 +153,9 @@ Nu are meniu cu taburi. Este un **flux liniar** („wizard”) plus câteva ecra
 6. **Pasul 5 — Adaugă timp**
    - Rezumat ansamble (dacă e cazul), cu „Modifică”.
    - Data (implicit azi, orice dată se poate alege).
-   - Durata: −/+ pe ore, câmp text (acceptă „4h”, „2h30m”, „45m”, „4,5”), preseturi 2h/4h/6h/8h și 15m/30m/45m. Implicit **9h**, sau **7h30** dacă data e sâmbătă.
+   - Durata: −/+ pe ore, câmp text (acceptă „4h”, „7h30”, „2h30m”, „7:30”, „45m”, „4,5”; cel mult 24h), preseturi 2h/4h/6h/8h și 15m/30m/45m. Implicit **9h**, sau **7h30** dacă data e sâmbătă.
    - Observații (opțional).
+   - Dacă te întorci la „Modifică”, data, durata și observațiile rămân completate.
    - „Salvează pontajul” → toast „Pontaj adăugat”, înapoi la pasul 1.
 7. **Pontajele mele**: grupate pe zile („AZI · marți, 4 nov”), total pe zi, marcile logate ca chip-uri „GBAL/25 ×2”; doar rândurile de azi se pot deschide.
 8. **Editează pontajul**: doar durata și observațiile; bucățile rămân cum au fost logate („șterge pontajul și adaugă-l din nou” dacă s-au schimbat). Ștergere cu confirmare în subsol.
@@ -132,8 +164,12 @@ Nu are meniu cu taburi. Este un **flux liniar** („wizard”) plus câteva ecra
    - Card „Ore suplimentare”: sold cu semn, „Luna aceasta: Xh acumulate · Yh folosite · report ±Zh”.
    - Lista cererilor cu status (În așteptare / Aprobat / Respins); doar cele în așteptare se pot edita sau anula.
 10. **Cerere nouă**: tip (Odihnă, Liber; sub „+”: Medical, Neplătit, Donare de sânge), „Liber” se poate cere în **zile sau ore** (ore: între 15 minute și norma zilnică, într-o singură zi), De la / Până la, numărul de zile lucrătoare calculat automat, avertisment (nu blocaj) „Depășești zilele rămase (N).”, Motiv.
-11. **Sondaj**: la deschiderea aplicației, un sondaj la care nu s-a răspuns se afișează peste tot restul; după răspuns rămâne un banner cu „Vezi sau schimbă răspunsul”. Angajatul vede doar numărul de răspunsuri, nu cine ce a votat.
-12. **Notificări**: la prima intrare, aplicația cere permisiunea de notificări („Îți amintim de pontaj”). Notificările apar și în aplicație ca bannere, până sunt închise.
+11. **Sondaj cu opțiuni**: la deschiderea aplicației, un sondaj la care nu s-a răspuns se afișează peste tot restul; după răspuns rămâne un banner cu „Vezi sau schimbă răspunsul”. Angajatul vede doar numărul de răspunsuri, nu cine ce a votat.
+12. **Sondaj calendar** („Alege zilele de concediu”): nu blochează aplicația; se deschide din bannerul de pe ecranul de acasă.
+   - Angajatul atinge zilele dorite din intervalul stabilit de admin. Weekendurile, sărbătorile legale și zilele în care are deja concediu nu se pot alege.
+   - Dacă adminul a activat opțiunea, vede zilele de concediu disponibile și câte îi rămân, separat pe fiecare an. Peste sold primește un avertisment, dar cererea se trimite.
+   - „Trimite cererea” creează cererile. Cât timp sondajul e deschis, zilele în așteptare se pot schimba sau retrage; cele aprobate rămân fixe.
+13. **Notificări**: la prima intrare, aplicația cere permisiunea de notificări („Îți amintim de pontaj”). Notificările apar și în aplicație ca bannere, până sunt închise. La deconectare, telefonul nu mai primește notificările contului respectiv (util pe telefoane folosite de mai mulți).
 
 ### 4.2 Reguli vizibile pentru muncitor
 
@@ -189,13 +225,20 @@ Sub metrice: bannerul sondajului în curs și widgeturile „Task-urile mele” 
 - Cardurile fixate arată totaluri de la începutul proiectului; filtrul de perioadă nu li se aplică.
 - Proiectele fără listă de ansamble arată „total logat” în loc de progres.
 
-**Tabelul „Proiecte în curs”**: toate proiectele nefinalizate (suspendatele rămân), sortate „În producție” întâi, apoi după data de început; filtre de căutare, status, vizibilitate, gata de execuție; comutator Tabel / Detaliat; rânduri expandabile cu defalcarea pe activități. Proiectele finalizate stau pliate dedesubt, cele mai recent modificate primele.
+**Tabelul „Proiecte în curs”**: toate proiectele nefinalizate (suspendatele rămân), sortate „În producție” întâi, apoi după data de început; coloană „Ore logate” (total de la începutul proiectului); filtre de căutare, status, vizibilitate, gata de execuție; comutator Tabel / Detaliat; rânduri expandabile cu defalcarea pe activități. Proiectele finalizate stau pliate dedesubt, cele mai recent finalizate primele, cu câmp propriu de căutare.
 
 ### 5.3 Proiecte
 
-Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, Greutate, Complexitate, Sudură, Ore estimate, Client, Început, Termen, Status, Ansamble, Task-uri, Vizibil pentru, Gata exec. Coloanele se pot ascunde, reordona, redimensiona (preferință per utilizator).
+Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, Greutate, Complexitate, Sudură, Ore estimate, Ore logate, Client, Început, Termen, Status, Ansamble, Task-uri, Vizibil pentru, Gata exec. Coloanele se pot ascunde, reordona, redimensiona (preferință per utilizator).
 
-**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Notițe, activitățile cu ansamble urmărite pe acest proiect. Se poate lipi un rând copiat din Excel.
+- Căutarea acoperă numele, denumirea lucrării, codul și clientul, fără să țină cont de diacritice („inchideri” găsește „Închideri”).
+- Proiectele nefinalizate se pot fixa pe Panou direct din listă, din coloana cu pin.
+- Fiecare rând se poate desfășura, cu aceeași defalcare pe activități ca pe Panou. De acolo se ajunge la pontajele activității, iar „Înapoi la proiecte” revine la același rând, cu filtrele păstrate.
+- Ordinea implicită: În producție, apoi restul după data de început, apoi cele finalizate, cele mai recente primele.
+
+**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Notițe, activitățile cu ansamble urmărite pe acest proiect.
+
+**Prepopulare din Excel** (la proiect nou): se lipește un rând copiat din registrul de comenzi. Nume = „Nume folder/fișier”, Denumire lucrare = „Nume intern proiect”, Cod = „Cod proiect” (sau numărul intern, cu avertisment, dacă lipsește), plus client, finisaj, dată de început și termen. Datele care nu se pot citi sunt semnalate și lăsate goale; un rând care nu se potrivește cu registrul e refuzat cu explicație.
 
 **Statusuri de proiect** (4): În pregătire (implicit), În producție, Finalizat, Suspendat.
 - Trecerea în **Finalizat** memorează data finalizării (folosită în rapoarte), **defixează** proiectul de pe Panou și recalculează calibrarea progresului.
@@ -205,7 +248,8 @@ Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, G
 - **Import** din fișierul Excel al proiectului (export Tekla sau șablon manual; se citește foaia „ANSAMBLE”), sau prin lipire de text, sau adăugare manuală. Re-importul actualizează liniile existente după marcă, nu le dublează. Nimic nu blochează importul: liniile ciudate sunt raportate, nu respinse.
 - La import, dacă registrul are foaia „Detaliere ansamble”, se calculează automat **piese/tonă** (= repere / tone) și se completează complexitatea.
 - Când există listă, **greutatea proiectului = Σ bucăți × kg/buc** și câmpul devine blocat; ansamblele fără kg/buc sunt numărate și totalul e marcat ca parțial.
-- „Loghează execuția”: adminul bifează manual bucăți făcute pe activitate, cu notă (ex. „subcontractat”), pentru munca ce nu a trecut prin pontaj.
+- „Loghează execuția”: adminul bifează manual bucăți făcute pe activitate, cu notă (ex. „subcontractat”), pentru munca ce nu a trecut prin pontaj. Ansamblele terminate apar cu bifă verde și „Efectuat”; marcajele manuale se pot șterge, cele din pontaje se corectează din Pontaj. Selecția, cantitățile și nota se golesc după fiecare marcare și la schimbarea activității, ca să nu se logheze din greșeală altceva.
+- **Descărcare în Excel** (pictograma de descărcare din lista de ansamble): aceleași coloane ca pe ecran, kg/buc, câte o coloană cu bucățile făcute pe fiecare activitate și „Finalizat” (DA, rând verde) pentru marcile terminate la toate activitățile. Activitățile debifate pe proiect nu apar.
 - Coloane: Nr. crt., Ansamblu, Profil, Lungime, Nr. bucăți, progres pe activitate.
 
 ### 5.4 Pontaj
@@ -218,6 +262,8 @@ Patru taburi:
 - Editarea zilei: panou cu toate pontajele acelei zile, adăugare/modificare/ștergere, inclusiv ansamble și bucăți. Selectorul de proiect arată întâi proiectele în execuție, cu „Caută în toate proiectele”.
 - **Export Excel** („Pontaje”): o foaie cu cod proiect, denumire lucrare, client, nume proiect, lună, dată, ore (cu formulă de total), activitate, muncitor, observații și marcile logate („GBAL/25 x2”).
 - Pontajele noi apar **live** în tabel (fără refresh) și ca notificare discretă.
+- Datele de sâmbătă, sărbătoare legală și duminică au fiecare culoarea ei, cu explicația la trecerea cu mouse-ul.
+- La adăugarea unui pontaj sau concediu nu mai apar persoanele cu cont dezactivat; persoanele fără cont apar.
 
 **Ore suplimentare**
 - Tabel per angajat: Rol, Ore sâmbătă, Ore duminică, Sâmbete lucrate, Report, Aprobate la plată, Folosite, Zile de recuperat, Sold.
@@ -225,12 +271,14 @@ Patru taburi:
 - Creion → **corecție manuală**: „Sold nou (ore)” (orice valoare, inclusiv negativă), iar dacă luna are ore de weekend, totalurile lunii pentru „Ore sâmbătă” și „Ore duminică” se pot suprascrie. „Revino la orele pontate” anulează corecția.
 
 **Aprobări** (decontarea lunară)
-- Lista persoanelor cu luna trecută neaprobată; pentru fiecare: report, acumulate, folosite, sold, **Păstrate (h)** (rezervă opțională, implicit 0), **De plată**.
-- Aprobarea îngheață luna. O lună se poate reaproba; diferența curge în report. O modificare de pontaj în ultima lună aprobată readuce persoana la „De reaprobat”.
+- O lună se poate aproba din ultima ei săptămână sau oricând după ce s-a încheiat. Dacă o aprobi înainte de sfârșit, o reaprobi după ultima zi, ca să intre și orele rămase.
+- Lista persoanelor cu ceva de aprobat: sold, report sau **ore de weekend** (din octombrie 2026). Pentru fiecare: report, acumulate, folosite, sold, ore de sâmbătă și duminică, **Păstrate (h)** (rezervă opțională, implicit 0), **De plată**.
+- Aprobarea îngheață luna. O lună se poate reaproba; diferența curge în report. O modificare de pontaj în luna aprobată, inclusiv la orele de sâmbătă sau duminică, readuce persoana la „De reaprobat” și arată cu cât s-a schimbat.
 
 **Contabilitate**
 - Selectorul de lună; tile-uri Total angajați, Total ore normale, Ore suplimentare aprobate, Total ore.
 - Tabel per persoană (Ore normale, Ore sâmbătă, Ore duminică, Sâmbete lucrate, Ore suplimentare, Total ore, Status), cu secțiune separată „Colaboratori externi” (nu intră în document).
+- Status pe linie: „În pregătire” (mai sunt ore suplimentare sau de weekend de aprobat), „Gata pentru export”, „Exportat”.
 - „Zile lipsă”: zilele fără pontaj și fără concediu se rezolvă înainte de export: prezent (X) sau un cod de concediu (CO, CM, CFP, DS).
 - **Previzualizare** 1:1 și **Exportă** → fișierul Excel „Pontaj_{lună}_{an}.xlsx”, copia fidelă a registrului contabililor (grilă de 31 de zile cu coduri, contoare, legendă colorată, coloane de plată). Exportul **închide luna**; se poate redeschide.
 
@@ -240,6 +288,8 @@ Patru taburi:
 - Acțiuni pe cerere: Aprobă, Respinge, Editează, **Exportă cererea de concediu** (document Word „Cerere concediu de odihnă”, doar pentru cereri de odihnă aprobate, cu soldul înainte/după).
 - Adminul poate adăuga concedii direct („Adaugă concediu”) și poate schimba o decizie deja luată.
 - Aprobarea peste sold doar avertizează, nu refuză.
+- Cererile venite dintr-un sondaj calendar apar aici ca oricare altele, cu titlul sondajului ca motiv.
+- Calendarul marchează sărbătorile legale.
 
 **Tipuri de concediu**: Odihnă (consumă zilele alocate), Liber / recuperare (consumă soldul de ore suplimentare; în zile sau ore), Medical, Neplătit, Donare de sânge (plătit, nu afectează nimic).
 
@@ -254,10 +304,10 @@ Patru taburi:
 
 Trei taburi, cu perioadă (Luna curentă / Luna trecută / Interval):
 
-- **Productivitate**: KPI (Proiecte finalizate, Ore lucrate, Eficiență medie = estimat/lucrat, La termen, Întârziate), grafice „Ore lucrate vs. estimate” pe proiect, „Ore pe client”, „Ore pe activitate”, „La termen vs. întârziate”.
+- **Productivitate**: KPI (Proiecte finalizate, Ore lucrate, Eficiență medie = estimat/lucrat, La termen, Întârziate), grafice „Ore lucrate vs. estimate” pe proiect, „Ore pe client” (primii 6, restul adunați la „Alte companii”), „Ore pe activitate”, „La termen vs. întârziate”.
 - **Proiecte active**: pentru proiectele În producție, „Ore consumate” (din estimare) față de „Execuție” (progres fizic), cu diferența între ele și zilele până la termen.
 - **Normative**: ore/tonă pe activitate, din proiectele finalizate în ultimele N luni (normativ cumulat, mediană, interval), plus normativul general.
-- **Fișa proiectului** (se deschide din Panou, Proiecte și Rapoarte): consum, eficiență, estimat, greutate, oameni, ore pe activitate cu progres pe ansamble, ore pe persoană, prima și ultima zi lucrată.
+- **Fișa proiectului** (se deschide din Panou, Proiecte și Rapoarte): consum, eficiență (doar după finalizare), estimat, greutate, oameni, ore pe activitate cu progres pe ansamble, ore pe persoană, prima și ultima zi lucrată.
 
 Notă: „Ore estimate” de pe proiect nu sunt considerate de încredere; se folosesc doar la comparația finală, niciodată ca bază pentru progres.
 
@@ -272,11 +322,29 @@ Notă: „Ore estimate” de pe proiect nu sunt considerate de încredere; se fo
 ### 5.9 Administrare
 
 Taburi:
-- **Comunicare → Sondaje**: întrebare, descriere, 2–10 opțiuni, răspuns multiplu da/nu, termen opțional; ciornă → publicat → închis; rezultate cu cine ce a votat (doar pentru admin). Audiența este fixă: toți angajații activi cu cont, fără colaboratorii externi; la publicare fiecare primește notificare.
+- **Comunicare → Sondaje**: ciornă → publicat → închis (se poate redeschide), termen opțional. Două tipuri:
+  - **Opțiuni**: întrebare, descriere, 2–10 opțiuni, răspuns multiplu da/nu; rezultate cu cine ce a votat (doar pentru admin).
+  - **Calendar**: titlu, prima și ultima zi (cel mult un an), plus două bife: „Zile de concediu disponibile” și „Zile libere legale”. „Previzualizare” arată ecranul într-o ramă de telefon, cu soldul unui angajat ales, înainte de salvare. În rezultate se vede cine ce zile a cerut și cine nu a răspuns; fiecare interval deschide cererea, care se poate aproba sau respinge pe loc.
+  - Pentru ambele, audiența este fixă: toți angajații activi cu cont, fără colaboratorii externi; la publicare fiecare primește notificare.
 - **Utilizatori**: patru liste (Angajați, Externi, Office, Conturi inactive); formular cu e-mail, parolă, rol, persoana legată, **normă zilnică (ore)**, bifele Activ / Office / Prezență automată / Angajat extern / Vede doar proiecte alocate specific; „Impersonează utilizator”.
 - **Roluri** (funcții) și **Activități** (cu culoare și bifa „Ansamble”): liste editabile inline, cu activare/dezactivare.
+- **Claude**: datele de conectare, conexiunile active și jurnalul apelurilor (secțiunea 5.10).
 
-**Impersonarea**: o fereastră cu o ramă de telefon care conține o **copie a aplicației mobile**, în care adminul acționează ca angajatul ales. Orice modificare în aplicația mobilă se reflectă și aici.
+**Impersonarea**: o fereastră cu o ramă de telefon care conține o **copie a aplicației mobile**, în care adminul acționează ca angajatul ales. Orice modificare în aplicația mobilă se reflectă și aici. Excepție: sondajele și notificările nu apar în impersonare.
+
+### 5.10 Conectorul Claude
+
+Un administrator își poate conecta contul Claude la FabXpert și poate întreba în limbaj obișnuit despre datele din aplicație (ex. „câte ore de sudură s-au pontat luna trecută, pe proiect?”).
+
+- **Conectare**: în Administrare → Claude sunt adresa și Client ID-ul care se copiază în Claude, la un conector personalizat; butonul de informații arată pașii. Administratorul intră cu contul lui FabXpert și apasă „Permite”.
+- **Doar citire**: Claude nu poate adăuga, modifica sau șterge nimic.
+- **Ce poate citi**: proiecte, clienți, ansamble și stadiul lor, pontaje cu note, activități, funcții, persoane și conturi (fără date de contact), concedii cu motiv, ore suplimentare (decontări și corecții), exporturi și prezențe contabile, notificări, sondaje și voturi, task-uri cu pași, comentarii și istoric. Poate face și totaluri pe grupuri (pe persoană, proiect, lună etc.).
+- **Ce NU poate citi**: parole și date de securitate, telefonul și e-mailul angajaților, persoana de contact a clienților și telefonul ei, concediile medicale, înregistrările șterse.
+- **Conexiuni**: lista conturilor conectate, cu „Revocă” (oprește accesul pe loc). Conexiunea se oprește singură dacă utilizatorul e dezactivat, șters sau nu mai e administrator, și expiră după 30 de zile fără folosire.
+- **Jurnal apeluri**: fiecare cerere făcută de Claude, inclusiv cele refuzate: cine, când, ce a cerut, câte rânduri a primit. Apelurile sunt grupate pe sesiuni (o pauză de peste 30 de minute începe una nouă).
+- Limită: 60 de apeluri pe minut per conexiune.
+
+**Pentru asistentul AI care citește acest document**: dacă ai conectorul FabXpert disponibil, folosește-l pentru cifre și situații concrete; documentul de față descrie cum funcționează aplicația, nu conține date. „Ore estimate” nu sunt o bază de calcul (vezi 5.7).
 
 ---
 
@@ -312,11 +380,12 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 ### 6.6 Ore suplimentare
 - **Norma = ore pontate.** Pe o zi lucrătoare, tot ce e peste norma persoanei e plus, tot ce e sub e minus. O zi fără niciun pontaj nu e datorie (pur și simplu nu se numără). Ziua de azi nu poate crea datorie până nu se termină.
 - Norma e per persoană (implicit 9h), din contract, fără istoric în timp.
-- **Weekendul se numără separat** (din octombrie 2026): sâmbăta, duminica și sărbătorile legale nu au normă și nu intră în sold. Orele lor apar în coloanele „Ore sâmbătă” (sâmbete + sărbători din săptămână) și „Ore duminică”, exact cum au fost pontate, și merg la contabilitate ca atare (tariful îl aplică contabilul). 7h30 e doar durata precompletată sâmbăta în mobil. Lunile aprobate înainte de această regulă rămân pe regula veche.
+- **Weekendul se numără separat** (din octombrie 2026): sâmbăta, duminica și sărbătorile legale nu au normă și nu intră în sold. Orele lor apar în coloanele „Ore sâmbătă” (sâmbete + sărbători din săptămână) și „Ore duminică”, exact cum au fost pontate. Se aprobă odată cu luna, separat de sold, dar ajung la contabilitate chiar și neaprobate; linia rămâne însă „În pregătire” până la aprobare (tariful îl aplică contabilul). 7h30 e doar durata precompletată sâmbăta în mobil. Lunile aprobate înainte de această regulă rămân pe regula veche.
 - Concediul aprobat pe o zi valorează norma persoanei; o zi de „Liber” costă o zi de normă din sold; „Liber” se poate lua și în ore.
-- **Decontare lunară** (confirmată cu HR, nu fereastra de 90 de zile): la final de lună se plătește tot, minus o rezervă opțională per persoană; **datoriile nu se plătesc niciodată**, se reportează. Se poate redeconta. Externii sunt excluși deocamdată.
+- **Decontare lunară** (confirmată cu HR, nu fereastra de 90 de zile): la final de lună se plătește tot, minus o rezervă opțională per persoană; **datoriile nu se plătesc niciodată**, se reportează. Se poate redeconta. O lună sărită, după care s-a aprobat una mai nouă, nu se mai aprobă separat: orele ei au intrat deja în report. Externii sunt excluși deocamdată.
 - Sold afișat = report + acumulate luna curentă − folosite − plătite. Nu e un cumul pe viață.
 - **Corecția manuală** înlocuiește tot ce era înainte de ziua ei (inclusiv luni neaprobate); zilele de la ea încolo se adună normal. Doar ultima corecție contează; istoricul se păstrează.
+- Cine are contul dezactivat dispare din lunile în care nu are pontaj, concediu, report sau aprobare; lunile în care a lucrat rămân neschimbate.
 
 ### 6.7 Pontajul contabil
 - Reproduce **cell cu cell** registrul contabililor (inclusiv ciudățeniile lui, intenționat). Nu se „curăță”.
@@ -327,9 +396,11 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 ### 6.8 Concedii
 - Soldul de odihnă nu e un contor stocat: se calculează din zilele alocate minus cererile aprobate din anul curent.
 - Zilele se numără fără weekenduri și sărbători legale; o cerere nu poate avea 0 zile lucrătoare; nu se acceptă suprapuneri.
+- **Din sondajul calendar**: zilele alese la rând devin o singură cerere de odihnă, chiar dacă între ele e un weekend sau o sărbătoare (vineri + luni = o cerere). Cererile se despart la trecerea dintre ani, ca fiecare an să consume soldul lui.
 
 ### 6.9 Altele
 - Toate ștergerile sunt **soft** (datele rămân în bază, marcate ca șterse).
+- **Nume rămase pe înregistrări șterse**: o marcă, un rol sau o activitate poate lua numele uneia șterse (cea veche primește sufixul „(șters)” / „(ștearsă)” și își păstrează istoricul). Codul unui proiect șters nu se poate refolosi, iar mesajul spune cărui proiect îi aparține. Un cont creat pentru o persoană al cărei cont a fost șters îl readuce pe cel vechi, cu datele noi.
 - Numele se scriu „Nume Prenume” peste tot.
 - Greutatea se ține în kg în bază și se afișează în **tone** cu 2 zecimale.
 - Culorile proiectelor, rolurilor și RAL sunt date, nu temă: arată la fel în toate temele.
@@ -341,7 +412,7 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 - **Notificare în aplicație**: se salvează și rămâne vizibilă până e închisă. Tipuri: memento de pontaj, sondaj nou, task atribuit / finalizat / comentat. (Tipul „anunț liber” există în structură, dar nu are încă interfață.)
 - **Push** (pe telefon, și cu aplicația închisă): canal secundar, „best effort”; necesită ca angajatul să fi acceptat notificările și, pe iPhone, ca aplicația să fie instalată pe ecranul principal.
 - **Nu există joburi programate**: memento-ul „Nu uita de pontaj” se trimite **manual**, de către un admin, din „Nu au pontat”, persoană cu persoană. Un memento automat la ora 17:00 ar fi o funcționalitate nouă.
-- Aprobarea/respingerea concediilor și decontarea orelor **nu** trimit notificări astăzi.
+- Aprobarea/respingerea concediilor și decontarea orelor **nu** trimit notificări astăzi, nici pentru cererile venite dintr-un sondaj calendar.
 - **Live în web**: pontajele noi, disponibilitatea proiectelor și task-urile se propagă instant prin fluxuri server→browser (SSE).
 
 ---
@@ -411,6 +482,7 @@ fabxpert/  (monorepo Turborepo + pnpm)
 
 - **Toată logica de business stă în API.** Frontend-urile sunt subțiri și vorbesc cu API-ul doar prin clientul comun din `packages/shared`.
 - **Autentificare proprie** (JWT în cookie HTTP-only), nu Supabase Auth. Supabase e folosit doar ca Postgres.
+- **Conectorul Claude** folosește protocolul MCP, cu autorizare OAuth separată de sesiunea aplicației. Câmpurile accesibile sunt într-o listă explicită: un câmp nou din aplicație nu ajunge la Claude până nu e adăugat acolo.
 - Două medii: **dezvoltare** și **producție**, fiecare cu baza, API-ul și frontend-urile lui. Fără mediu de staging. Migrările rulează automat la deploy.
 - **Fără joburi programate, fără cozi, fără e-mail.** Notificările push merg prin Web Push (VAPID).
 - Testare: teste end-to-end la nivel de API (reguli de autorizare și reguli între module), rulate la cerere.
@@ -418,9 +490,9 @@ fabxpert/  (monorepo Turborepo + pnpm)
 
 ### 9.1 Modelul de date (entități)
 
-Persoană · Utilizator · Rol (funcție) · Activitate · Companie · Proiect · Ansamblu de proiect · Profil de oțel (catalog) · Activitate neurmărită pe proiect · Pontaj · Pontaj–Ansamblu (bucăți făcute) · Progres manual pe ansamblu · Cerere de concediu · Decontare ore suplimentare (per persoană și lună) · Corecție de sold · Corecție ore weekend · Calibrare progres · Export contabil (luna închisă) · Prezență contabilă · Notificare · Abonament push · Sondaj / Opțiune / Vot · Task / Checklist / Comentariu / Eveniment.
+Persoană · Utilizator · Rol (funcție) · Activitate · Companie · Proiect · Ansamblu de proiect · Profil de oțel (catalog) · Activitate neurmărită pe proiect · Pontaj · Pontaj–Ansamblu (bucăți făcute) · Progres manual pe ansamblu · Cerere de concediu · Decontare ore suplimentare (per persoană și lună) · Corecție de sold · Corecție ore weekend · Calibrare progres · Export contabil (luna închisă) · Prezență contabilă · Notificare · Abonament push · Sondaj / Opțiune / Vot · Task / Checklist / Comentariu / Eveniment · Conexiune Claude (autorizare și jurnal de apeluri).
 
-Toate au id UUID, date de creare/modificare și ștergere soft.
+Entitățile principale au id UUID, date de creare/modificare și ștergere soft.
 
 ### 9.2 Exporturi și documente existente
 | Document | De unde | Format |
@@ -429,6 +501,8 @@ Toate au id UUID, date de creare/modificare și ștergere soft.
 | Pontaj lunar pentru contabilitate | Pontaj → Contabilitate → Exportă | `.xlsx`, formatul registrului contabililor |
 | Cerere de concediu de odihnă | Concedii → rând → Exportă | `.docx` din șablon Word |
 | Import listă de ansamble | Proiect → Ansamble → Import | citește `.xlsx` (Tekla / șablon) |
+| Lista de ansamble cu stadiul ei | Proiect → Ansamble → Descarcă | `.xlsx`, foaia „Ansamble” |
+| Prepopulare proiect nou | Proiecte → Proiect nou → Prepopulează din Excel | un rând lipit din registrul de comenzi |
 | Import companii | Companii → lipire din Excel | text separat prin tab |
 
 Rapoartele din pagina „Rapoarte” sunt doar pe ecran (fără export).
@@ -442,6 +516,9 @@ Rapoartele din pagina „Rapoarte” sunt doar pe ecran (fără export).
 - „Azi” = ziua calendaristică a telefonului; schimburile de noapte peste miezul nopții nu sunt tratate special.
 - Fără memento automat la o anumită oră (trimis manual de admin).
 - Fără notificări la aprobarea concediilor sau la decontarea orelor.
+- Sondajul calendar nu are răspunsul „nu vreau zile libere”: cine nu alege nicio zi apare în rezultate la „N-au ales zile”.
+- Impersonarea nu arată sondajele și notificările angajatului.
+- Conectorul Claude e doar pentru administratori și doar în citire.
 - Document de plată pentru orele suplimentare (lista aprobată ca Excel) încă nefăcut.
 - Pictogramele PWA sunt provizorii.
 - Sortarea pe coloane există pe Panou și Proiecte; alte liste au ordinea implicită.
@@ -485,6 +562,7 @@ Asistentul care citește acest document ar trebui să te ajute să produci cerer
 | un câmp nou pe un formular existent | lucrul offline în mobil |
 | un export care seamănă cu unul existent | un modul nou (stocuri, livrări, ofertare) |
 | un tip nou de notificare trimisă manual | joburi programate (memento automat la o oră) sau e-mail |
+| o întrebare punctuală despre date (se poate pune direct în Claude, fără dezvoltare) | acces pentru angajați sau scriere prin conectorul Claude |
 | o nouă vizualizare peste date existente | schimbarea unei reguli cu efect pe lunile deja aprobate |
 | un ecran în mobil (se face în dublu: mobil + impersonare) | aplicație nativă în magazinele de aplicații |
 

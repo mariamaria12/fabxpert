@@ -18,12 +18,23 @@ type ScreenState =
   | { kind: 'consent'; request: OauthAuthorizationRequest; signedInAs: string };
 
 const INVALID_REQUEST = 'Cererea de conectare nu este validă.';
+/** Keep in step with the entities in apps/api/src/mcp/mcp-catalog.ts. */
 const READABLE_DATA = [
-  'proiectele',
+  'proiectele și clienții',
   'listele de ansamble și stadiul lor',
-  'pontajele',
-  'activitățile',
+  'pontajele, cu notele lor',
+  'activitățile și funcțiile',
+  'angajații și conturile lor',
+  'concediile, cu motivul cererii',
+  'orele suplimentare: decontări și corecții',
+  'exporturile și prezențele pentru contabilitate',
+  'task-urile, cu comentarii și istoric',
+  'sondajele și cine ce a votat',
+  'notificările',
 ];
+/** What the catalog leaves out on purpose. */
+const UNREADABLE_DATA =
+  'Nu poate citi: parolele, telefonul și e-mailul angajaților, persoanele de contact ale clienților și concediile medicale.';
 
 function readAuthorizationRequest(): OauthAuthorizationRequest | null {
   const query = new URLSearchParams(window.location.search);
@@ -120,7 +131,7 @@ export default function OauthAuthorizePage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-bg px-4 py-8">
       <div className="w-full max-w-[360px]">
         <div className="flex flex-col items-center">
           <p className="flex items-baseline text-[22px] font-medium tracking-[0.06em] text-text-primary">
@@ -157,7 +168,8 @@ export default function OauthAuthorizePage() {
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <p className="mt-4">Claude nu poate modifica sau șterge nimic.</p>
+              <p className="mt-4">{UNREADABLE_DATA}</p>
+              <p className="mt-2">Claude nu poate modifica sau șterge nimic.</p>
               <p className="mt-2 text-xs text-text-muted">
                 Poți opri accesul oricând din Administrare → Claude.
               </p>
