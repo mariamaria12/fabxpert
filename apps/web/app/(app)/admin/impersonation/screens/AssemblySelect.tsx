@@ -1,6 +1,7 @@
 import { assemblyDoneForActivity, assemblyRemainingForActivity } from '@fabxpert/shared';
 import type { ActivityDto, ProjectAssemblyDto } from '@fabxpert/shared';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { AssemblyQuantityPicker } from './AssemblyQuantityPicker';
 import { ActivityListSkeleton } from './skeletons/OptionListSkeleton';
 import { getBusinessInputAutofillProps } from '../utils/inputAutofill';
 import {
@@ -8,6 +9,7 @@ import {
   formatAssemblyMeta,
   groupAssembliesByProfile,
   matchesAssemblySearch,
+  totalSelectedPieces,
   type AssemblySelection,
 } from '../utils/assemblyUtils';
 
@@ -20,6 +22,7 @@ interface AssemblySelectProps {
   onRetry: () => void;
   selection: AssemblySelection[];
   onToggle: (assembly: ProjectAssemblyDto) => void;
+  onChangeQuantity: (assemblyId: string, quantity: number) => void;
   /** Log time without any assembly — the "I helped with the assembling" path. */
   onSkip: () => void;
   /** A project with no list at all goes straight to the time screen, as before. */
@@ -63,6 +66,7 @@ export function AssemblySelect({
   onRetry,
   selection,
   onToggle,
+  onChangeQuantity,
   onSkip,
   onEmptyList,
   onContinue,
@@ -82,8 +86,8 @@ export function AssemblySelect({
     }
   }, [isLoading, error, assemblies.length, onEmptyList]);
 
-  const selectedIds = useMemo(
-    () => new Set(selection.map((entry) => entry.assembly.id)),
+  const selectedById = useMemo(
+    () => new Map(selection.map((entry) => [entry.assembly.id, entry])),
     [selection],
   );
 
@@ -116,7 +120,8 @@ export function AssemblySelect({
   const groups = useMemo(() => groupAssembliesByProfile(pending), [pending]);
 
   function renderRow(assembly: ProjectAssemblyDto) {
-    const isSelected = selectedIds.has(assembly.id);
+    const selected = selectedById.get(assembly.id);
+    const isSelected = selected !== undefined;
     const remaining = assemblyRemainingForActivity(assembly, activity.id);
     const done = assemblyDoneForActivity(assembly, activity.id);
     const meta = formatAssemblyMeta(assembly, { includeProfile: true });
@@ -154,7 +159,7 @@ export function AssemblySelect({
     }
 
     return (
-      <li key={assembly.id}>
+      <li key={assembly.id} className={isSelected ? 'assembly-item-open' : undefined}>
         <button
           type="button"
           className={`option-row assembly-row${isSelected ? ' option-row-selected' : ''}`}
@@ -169,6 +174,15 @@ export function AssemblySelect({
           </span>
           {body}
         </button>
+        {selected ? (
+          <div className="assembly-item-quantity" role="group" aria-label={`Bucăți ${assembly.name}`}>
+            <AssemblyQuantityPicker
+              entry={selected}
+              activityId={activity.id}
+              onChangeQuantity={onChangeQuantity}
+            />
+          </div>
+        ) : null}
       </li>
     );
   }
@@ -305,7 +319,7 @@ export function AssemblySelect({
         <div className="flow-footer">
           <div className="assembly-footer-meta">
             <span>{countWithNoun(selectedCount, 'ansamblu ales', 'ansamble alese')}</span>
-            <span>{activity.name}</span>
+            <span>{countWithNoun(totalSelectedPieces(selection), 'bucată', 'bucăți')}</span>
           </div>
           <button type="button" className="flow-primary-button" onClick={onContinue}>
             Continuă

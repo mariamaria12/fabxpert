@@ -331,6 +331,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
             onRetry={projectAssemblies.reload}
             selection={assemblySelection}
             onToggle={handleToggleAssembly}
+            onChangeQuantity={handleChangeAssemblyQuantity}
             onSkip={handleSkipAssemblies}
             onEmptyList={handleEmptyAssemblyList}
             onContinue={() => setStep('assemblyQuantities')}

@@ -2528,6 +2528,23 @@ body {
   color: transparent;
 }
 
+/* A picked assembly opens under its row, as one card with the piece count. */
+.option-list .assembly-item-open {
+  border: 1px solid var(--color-accent-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  overflow: hidden;
+}
+
+.assembly-item-open .assembly-row {
+  border: none;
+  border-radius: 0;
+}
+
+.assembly-item-quantity {
+  padding: 0 18px 14px;
+}
+
 .assembly-row-static {
   cursor: default;
   opacity: 0.7;

@@ -1,7 +1,6 @@
-import { assemblyDoneForActivity, assemblyRemainingForActivity } from '@fabxpert/shared';
 import type { ActivityDto } from '@fabxpert/shared';
+import { AssemblyQuantityPicker } from './AssemblyQuantityPicker';
 import {
-  TICK_GRID_LIMIT,
   countWithNoun,
   formatAssemblyMeta,
   totalSelectedPieces,
@@ -24,35 +23,9 @@ interface QuantityCardProps {
   onRemove: (assemblyId: string) => void;
 }
 
-function TickIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 12.5l4.5 4.5L19 7"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function QuantityCard({ entry, activityId, onChangeQuantity, onRemove }: QuantityCardProps) {
-  const { assembly, quantity } = entry;
-  const doneBefore = assemblyDoneForActivity(assembly, activityId);
-  const capacity = assemblyRemainingForActivity(assembly, activityId);
-  const previousTicks = Math.min(doneBefore, assembly.quantity);
+  const { assembly } = entry;
   const meta = formatAssemblyMeta(assembly, { includeProfile: true, includeWeight: true });
-
-  /**
-   * Tapping the fourth box means "I did four", so it fills one to four. Tapping
-   * the last filled box again clears it — that is the way back down. There is no
-   * box past what is left on the list, so nothing can be reported over it.
-   */
-  function handleTick(index: number) {
-    onChangeQuantity(assembly.id, quantity === index ? index - 1 : index);
-  }
 
   return (
     <div className="assembly-qty-card">
@@ -71,86 +44,11 @@ function QuantityCard({ entry, activityId, onChangeQuantity, onRemove }: Quantit
         </button>
       </div>
 
-      {capacity <= TICK_GRID_LIMIT ? (
-        <div className="assembly-tick-row">
-          {Array.from({ length: previousTicks }, (_, index) => (
-            <span
-              key={`previous-${index}`}
-              className="assembly-tick assembly-tick-previous"
-              aria-hidden="true"
-            >
-              <TickIcon />
-            </span>
-          ))}
-
-          {Array.from({ length: capacity }, (_, index) => {
-            const position = index + 1;
-            const isOn = position <= quantity;
-
-            return (
-              <button
-                key={`open-${position}`}
-                type="button"
-                className={`assembly-tick${isOn ? ' assembly-tick-on' : ''}`}
-                aria-pressed={isOn}
-                aria-label={`Bucata ${position} din ${capacity} rămase`}
-                onClick={() => handleTick(position)}
-              >
-                <TickIcon />
-              </button>
-            );
-          })}
-
-        </div>
-      ) : (
-        <div className="assembly-stepper">
-          <button
-            type="button"
-            className="assembly-stepper-button"
-            aria-label="O bucată mai puțin"
-            disabled={quantity === 0}
-            onClick={() => onChangeQuantity(assembly.id, Math.max(0, quantity - 1))}
-          >
-            −
-          </button>
-          <span className="assembly-stepper-value">{quantity}</span>
-          <button
-            type="button"
-            className="assembly-stepper-button"
-            aria-label="O bucată în plus"
-            disabled={quantity >= capacity}
-            onClick={() => onChangeQuantity(assembly.id, Math.min(capacity, quantity + 1))}
-          >
-            +
-          </button>
-        </div>
-      )}
-
-      <div className="assembly-qty-foot">
-        <span>
-          {doneBefore > 0 ? (
-            <>
-              {doneBefore} {doneBefore === 1 ? 'făcută' : 'făcute'} înainte ·{' '}
-            </>
-          ) : null}
-          <span className="assembly-qty-now">
-            {quantity} {quantity === 1 ? 'bifată' : 'bifate'} acum
-          </span>
-          {capacity > TICK_GRID_LIMIT ? <> din {capacity} rămase</> : null}
-        </span>
-
-        {capacity > 0 && quantity === capacity ? (
-          <span className="assembly-chip assembly-chip-complete">gata tot</span>
-        ) : capacity > 1 ? (
-          <button
-            type="button"
-            className="assembly-qty-all"
-            onClick={() => onChangeQuantity(assembly.id, capacity)}
-          >
-            Toate rămase
-          </button>
-        ) : null}
-      </div>
+      <AssemblyQuantityPicker
+        entry={entry}
+        activityId={activityId}
+        onChangeQuantity={onChangeQuantity}
+      />
     </div>
   );
 }
@@ -171,8 +69,8 @@ export function AssemblyQuantities({
   return (
     <div className="flow-screen">
       <div className="flow-content">
-        <h2 className="flow-heading">Câte bucăți ai făcut?</h2>
-        <p className="flow-subheading">O bifă pentru fiecare bucată terminată.</p>
+        <h2 className="flow-heading">Verifică bucățile</h2>
+        <p className="flow-subheading">Poți schimba numărul sau scoate un ansamblu.</p>
 
         <div className="assembly-qty-list">
           {selection.map((entry) => (
