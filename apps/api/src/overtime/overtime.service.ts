@@ -408,7 +408,7 @@ export class OvertimeService {
         monthStart,
       );
 
-      // Someone deactivated leaves the month once nothing in it is theirs: no
+      // Someone without an active account leaves the month once nothing in it is theirs: no
       // pontaj, no leave, no approval and nothing carried in to work back.
       const leftBehind =
         balance.carriedInMinutes !== 0 ||
@@ -417,7 +417,7 @@ export class OvertimeService {
         (balance.saturdayMinutes ?? 0) + (balance.sundayMinutes ?? 0) > 0 ||
         personSettlements.some((row) => formatMonth(row.month) === monthKey);
       if (
-        hasDeactivatedAccount(person) &&
+        !hasActiveAccount(person) &&
         !leftBehind &&
         !wasPresentInMonth(source, person.id, monthKey)
       ) {
@@ -676,16 +676,16 @@ export class OvertimeService {
     );
     const today = todayWorkDate();
 
-    // Someone deactivated who has nothing in the month is not on its pontaj:
+    // Someone without an active account who has nothing in the month is not on its pontaj:
     // every working day would read as missing for a person who was not there.
     // Auto-presence leaves no pontaj to go by, so those people stay through
-    // the month their account was last changed — the deactivation, usually.
+    // the month their account was last changed — the deactivation, usually —
+    // and for good if they never had one.
     const onPontaj = persons.filter(
       (person) =>
-        !hasDeactivatedAccount(person) ||
+        hasActiveAccount(person) ||
         (person.autoPresence &&
-          person.user !== null &&
-          monthKey <= formatMonth(person.user.updatedAt)) ||
+          (person.user === null || monthKey <= formatMonth(person.user.updatedAt))) ||
         wasPresentInMonth(source, person.id, monthKey) ||
         settledByPerson.has(person.id) ||
         pendingByPerson.has(person.id) ||
@@ -1292,8 +1292,8 @@ export class OvertimeService {
   /**
    * Who a computation is about. Overtime keeps the INCLUDE_EXTERNAL_EMPLOYEES
    * default and everyone with a login; the pontaj for accounting asks for the
-   * external collaborators too and leaves the office staff out. Deactivated
-   * accounts are listed: each caller drops them from the months they have
+   * external collaborators too and leaves the office staff out. People without an
+   * active account are listed: each caller drops them from the months they have
    * nothing in.
    */
   private listPersons(
@@ -1544,9 +1544,9 @@ function toCorrectionDto(correction: OvertimeCorrectionRow): OvertimeCorrectionD
   };
 }
 
-/** A person without a login cannot be deactivated: they stay on every list. */
-function hasDeactivatedAccount(person: PersonRow): boolean {
-  return person.user !== null && (!person.user.isActive || person.user.deletedAt !== null);
+/** Whether the person can sign in: no account, a deleted or a deactivated one cannot. */
+function hasActiveAccount(person: PersonRow): boolean {
+  return person.user !== null && person.user.isActive && person.user.deletedAt === null;
 }
 
 /** Whether the person logged time or was on approved leave in `monthKey`. */

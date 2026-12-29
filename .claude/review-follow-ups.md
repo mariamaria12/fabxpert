@@ -132,9 +132,6 @@ total.
 
 ### 🟢 "Nu au pontat" edge cases (`timesheet-not-logged.util.ts`)
 
-- A person whose user account was deleted, but who is still a person, counts as
-  "no account" and is listed as missing every day; a deactivated account is left
-  out. Decide which of the two a leaver should be.
 - A person added mid-month is listed as missing the days before they existed —
   `persons.createdAt` is not looked at.
 

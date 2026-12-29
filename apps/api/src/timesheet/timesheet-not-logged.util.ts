@@ -16,9 +16,9 @@ export type NotLoggedSqlRow = {
   dayIndexes: number[] | null;
 };
 
-/** Live account for a person, if any — soft-deleted users don't count. */
+/** Only people who can sign in: no account, a deleted or a deactivated one is left out. */
 const accountJoin = Prisma.sql`
-  LEFT JOIN users u ON u."personId" = pe.id AND u."deletedAt" IS NULL
+  INNER JOIN users u ON u."personId" = pe.id AND u."deletedAt" IS NULL AND u."isActive"
 `;
 
 /**
@@ -42,21 +42,20 @@ export function notLoggedCheckDays(from: Date, to: Date, now = new Date()): Date
 }
 
 /**
- * Who is left out entirely: admin and office accounts (not expected to log),
- * deactivated accounts (they cannot log any more), and external collaborators
- * unless `includeExternal`.
+ * Who is left out entirely, on top of `accountJoin`: admin and office accounts
+ * (not expected to log), and external collaborators unless `includeExternal`.
  */
 function expectedToLog(includeExternal: boolean) {
   // External collaborators are off by default — they are not expected to log
   // time like employees.
   const externalFilter = includeExternal
     ? Prisma.empty
-    : Prisma.sql`AND (u.id IS NULL OR NOT u."angajatExtern")`;
+    : Prisma.sql`AND NOT u."angajatExtern"`;
 
   return Prisma.sql`
     pe."deletedAt" IS NULL
-    AND (u.id IS NULL OR (u.role <> 'ADMIN' AND NOT u."isOfficeUser"))
-    AND (u.id IS NULL OR u."isActive")
+    AND u.role <> 'ADMIN'
+    AND NOT u."isOfficeUser"
     ${externalFilter}
   `;
 }

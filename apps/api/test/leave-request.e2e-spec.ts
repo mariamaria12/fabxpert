@@ -510,7 +510,7 @@ describe('Leave requests (e2e)', () => {
     expect(balanceAfter.body.remainingDays).toBe(30 - balanceAfter.body.usedDays);
   });
 
-  it('GET /leave-requests/balances returns all person balances in one call', async () => {
+  it('GET /leave-requests/balances returns the balances of people with an active account', async () => {
     const response = await request(app.getHttpServer())
       .get('/leave-requests/balances')
       .set(authHeader(adminCookie))
@@ -527,6 +527,10 @@ describe('Leave requests (e2e)', () => {
     expect(employee1Row.balance.personId).toBe(FIXTURES.persons.employee1.id);
     expect(typeof employee1Row.balance.usedDays).toBe('number');
     expect(typeof employee1Row.balance.remainingDays).toBe('number');
+
+    const ids = response.body.rows.map((row: { person: { id: string } }) => row.person.id);
+    expect(ids).not.toContain(FIXTURES.persons.inactive.id);
+    expect(ids).not.toContain(FIXTURES.persons.unassigned.id);
   });
 
   it('GET /leave-requests/:id/export returns filled docx for approved ODIHNA', async () => {

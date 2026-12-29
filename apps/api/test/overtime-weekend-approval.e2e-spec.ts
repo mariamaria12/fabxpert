@@ -27,9 +27,11 @@ function firstDayLastMonth(matches: (date: Date) => boolean): Date {
 
 type PersonLine = { person: { id: string } };
 
-describe('Overtime approval of weekend hours and deactivated people (e2e)', () => {
+describe('Overtime approval of weekend hours and people without an active account (e2e)', () => {
   const personId = FIXTURES.persons.employee1.id;
   const userId = FIXTURES.users.employee1.id;
+  /** Never had a login: an admin logs their time. */
+  const noAccountId = FIXTURES.persons.unassigned.id;
   const saturday = firstDayLastMonth((date) => date.getDay() === 6);
   const sunday = firstDayLastMonth((date) => date.getDay() === 0);
   const workingDay = firstDayLastMonth(isWorkingDate);
@@ -42,19 +44,19 @@ describe('Overtime approval of weekend hours and deactivated people (e2e)', () =
     return response.body;
   };
 
-  const previewLine = async () =>
+  const previewLine = async (id: string = personId) =>
     (await get(`/overtime/settlement-preview?month=${lastMonthKey()}`)).lines.find(
-      (line: PersonLine) => line.person.id === personId,
+      (line: PersonLine) => line.person.id === id,
     );
 
-  const balanceRow = async () =>
+  const balanceRow = async (id: string = personId) =>
     (await get(`/overtime/balances?month=${lastMonthKey()}`)).rows.find(
-      (row: PersonLine) => row.person.id === personId,
+      (row: PersonLine) => row.person.id === id,
     );
 
-  const accountingLine = async () =>
+  const accountingLine = async (id: string = personId) =>
     (await get(`/overtime/accounting?month=${lastMonthKey()}`)).lines.find(
-      (line: PersonLine) => line.person.id === personId,
+      (line: PersonLine) => line.person.id === id,
     );
 
   const logDay = (workDate: Date, durationMinutes: number) =>
@@ -89,7 +91,7 @@ describe('Overtime approval of weekend hours and deactivated people (e2e)', () =
     await prisma.overtimeCorrection.deleteMany();
     await prisma.overtimeWeekendCorrection.deleteMany();
     await prisma.overtimeSettlement.deleteMany();
-    await prisma.timesheet.deleteMany({ where: { personId } });
+    await prisma.timesheet.deleteMany({ where: { personId: { in: [personId, noAccountId] } } });
     await prisma.user.update({ where: { id: userId }, data: { isActive: true } });
   });
 
@@ -293,6 +295,38 @@ describe('Overtime approval of weekend hours and deactivated people (e2e)', () =
     expect(await balanceRow()).toBeDefined();
     expect(await accountingLine()).toBeDefined();
     expect((await previewLine()).balanceMinutes).toBe(60);
+  });
+
+  it('a person without an account with nothing in the month is off its lists', async () => {
+    expect(await balanceRow(noAccountId)).toBeUndefined();
+    expect(await accountingLine(noAccountId)).toBeUndefined();
+    expect(await previewLine(noAccountId)).toBeUndefined();
+  });
+
+  it('a person without an account who worked in the month stays on them', async () => {
+    await getTestPrisma().timesheet.create({
+      data: {
+        personId: noAccountId,
+        userId: FIXTURES.users.admin.id,
+        projectId: FIXTURES.projects.ready.id,
+        workDate: workingDay,
+        durationMinutes: 600,
+      },
+    });
+
+    expect(await balanceRow(noAccountId)).toBeDefined();
+    expect((await accountingLine(noAccountId)).loggedMinutes).toBe(600);
+    expect((await previewLine(noAccountId)).balanceMinutes).toBe(60);
+  });
+
+  it('auto-presence keeps a person without an account on the pontaj for accounting', async () => {
+    const prisma = getTestPrisma();
+    await prisma.person.update({ where: { id: noAccountId }, data: { autoPresence: true } });
+    try {
+      expect(await accountingLine(noAccountId)).toBeDefined();
+    } finally {
+      await prisma.person.update({ where: { id: noAccountId }, data: { autoPresence: false } });
+    }
   });
 
   it('an active person with nothing in the month is still on the pontaj', async () => {

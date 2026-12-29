@@ -148,7 +148,8 @@ export class LeaveService {
 
     const [persons, approvedOdihna] = await Promise.all([
       this.prisma.person.findMany({
-        where: notDeleted(),
+        // People who left keep their requests, but no longer have a balance to plan.
+        where: { ...notDeleted(), user: { is: { ...notDeleted(), isActive: true } } },
         select: {
           id: true,
           firstName: true,

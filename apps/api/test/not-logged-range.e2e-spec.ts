@@ -94,6 +94,19 @@ describe('Not logged over a range (e2e)', () => {
     expect(persons.find((person) => person.id === FIXTURES.persons.inactive.id)).toBeUndefined();
   });
 
+  it('leaves out someone without an account, and someone whose account was deleted', async () => {
+    const prisma = getTestPrisma();
+    const { id } = FIXTURES.users.employee1;
+    await prisma.user.update({ where: { id }, data: { deletedAt: new Date() } });
+    try {
+      const ids = (await notLogged(days[0], days[4])).map((person) => person.id);
+      expect(ids).not.toContain(employee1);
+      expect(ids).not.toContain(FIXTURES.persons.unassigned.id);
+    } finally {
+      await prisma.user.update({ where: { id }, data: { deletedAt: null } });
+    }
+  });
+
   it('agrees with the count on the metric card', async () => {
     const persons = await notLogged(days[0], days[4]);
     const metrics = await request(app.getHttpServer())

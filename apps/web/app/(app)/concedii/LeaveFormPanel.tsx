@@ -183,7 +183,7 @@ export function LeaveFormPanel({
 
     let cancelled = false;
 
-    void loadAllPages((page, pageSize) => listPersons({ page, pageSize, excludeDeactivated: true }))
+    void loadAllPages((page, pageSize) => listPersons({ page, pageSize, account: 'active' }))
       .then((persons) => {
         if (!cancelled) {
           setPersonOptions(
