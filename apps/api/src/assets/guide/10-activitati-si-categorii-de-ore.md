@@ -14,13 +14,13 @@ Bifezi „Unde apare” → **„Pe șantier”** pe activitate.
 
 ## De ce nu apare „Fără proiect” pe telefon?
 Trebuie să existe amândouă:
-1. Un proiect cu bifa **„Proiect intern”** (Proiecte → filtrul „Interne”).
+1. Un proiect cu bifa **„Proiect intern”** și fără bifa „Pe șantier” (Proiecte → filtrul „Interne”).
 2. Cel puțin o activitate activă cu „Unde apare” → **„Fără proiect”**.
 
 Apoi omul iese din aplicație și revine, ca să se reîncarce listele. „Gata de execuție” nu are efect aici.
 
 ## De ce nu apare „Pe șantier” pe telefon?
-Trebuie cel puțin o activitate activă cu „Unde apare” → „Pe șantier”. Proiectele din listă sunt cele cu bifa „Pe șantier”. „Alt șantier” apare doar dacă există un proiect intern.
+Trebuie cel puțin o activitate activă cu „Unde apare” → „Pe șantier”. Proiectele din listă sunt cele cu bifa „Pe șantier”. „Alt șantier” apare doar dacă există un proiect intern fără bifa „Pe șantier”.
 
 ## Cum fac ca la o activitate să se aleagă ansamblele lucrate?
 Bifezi **„Ansamble”** pe activitate.

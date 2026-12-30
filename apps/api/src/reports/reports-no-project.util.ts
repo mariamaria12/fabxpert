@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import type {
   NoProjectActivityRow,
   NoProjectHoursResponse,
+  NoProjectProjectRow,
 } from '@fabxpert/shared/dto/report.dto';
 
 const ROMANIAN_TIME_ZONE = 'Europe/Bucharest';
@@ -47,11 +48,7 @@ export function parseNoProjectWindow(
   if (monthsRaw !== undefined && monthsRaw.trim() !== '') {
     const trimmed = monthsRaw.trim();
     count = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : Number.NaN;
-    if (
-      !Number.isFinite(count) ||
-      count < MIN_NO_PROJECT_MONTHS ||
-      count > MAX_NO_PROJECT_MONTHS
-    ) {
+    if (!Number.isFinite(count) || count < MIN_NO_PROJECT_MONTHS || count > MAX_NO_PROJECT_MONTHS) {
       throw new BadRequestException(
         `months must be between ${MIN_NO_PROJECT_MONTHS} and ${MAX_NO_PROJECT_MONTHS}`,
       );
@@ -73,6 +70,8 @@ export function parseNoProjectWindow(
 }
 
 export type NoProjectDaySqlRow = {
+  projectId: string;
+  projectName: string;
   activityId: string | null;
   activityName: string | null;
   activityColor: string | null;
@@ -86,13 +85,15 @@ export type LoggedDaySqlRow = {
 };
 
 /**
- * Hours on internal projects, per activity and day. The month is read from the
+ * Hours on internal projects, per project, activity and day. The month is read from the
  * day afterwards, the same way the day was written, so no hour changes month on
  * the way through the database's timezone.
  */
 export function buildNoProjectDaysQuery(from: Date, toExclusive: Date): Prisma.Sql {
   return Prisma.sql`
     SELECT
+      p.id AS "projectId",
+      p.name AS "projectName",
       t."activityId" AS "activityId",
       a.name AS "activityName",
       a.color AS "activityColor",
@@ -107,7 +108,7 @@ export function buildNoProjectDaysQuery(from: Date, toExclusive: Date): Prisma.S
     WHERE t."deletedAt" IS NULL
       AND t."workDate" >= ${from}
       AND t."workDate" < ${toExclusive}
-    GROUP BY t."activityId", a.name, a.color, t."workDate"
+    GROUP BY p.id, p.name, t."activityId", a.name, a.color, t."workDate"
   `;
 }
 
@@ -135,41 +136,85 @@ function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
+function sumByMonth(rows: { minutesByMonth: number[] }[], monthCount: number): number[] {
+  return Array.from({ length: monthCount }, (_, index) =>
+    sum(rows.map((row) => row.minutesByMonth[index])),
+  );
+}
+
 export function shapeNoProjectHours(
   window: ResolvedMonthsWindow,
   internalProjectCount: number,
   noProjectRows: NoProjectDaySqlRow[],
   loggedRows: LoggedDaySqlRow[],
 ): NoProjectHoursResponse {
+  const monthCount = window.months.length;
   const monthIndexByKey = new Map(window.months.map((key, index) => [key, index]));
   const monthIndexOf = (workDate: Date) =>
     monthIndexByKey.get(monthKey(workDate.getFullYear(), workDate.getMonth()));
   const emptyMonths = () => window.months.map(() => 0);
 
-  const activities = new Map<string, NoProjectActivityRow>();
+  const shapeActivities = (rows: NoProjectDaySqlRow[]): NoProjectActivityRow[] => {
+    const activities = new Map<string, NoProjectActivityRow>();
+    for (const row of rows) {
+      const index = monthIndexOf(row.workDate);
+      const minutes = toNumber(row.minutes);
+      if (index === undefined || minutes <= 0) {
+        continue;
+      }
+
+      const key = row.activityId ?? '';
+      let activity = activities.get(key);
+      if (!activity) {
+        activity = {
+          activityId: row.activityId,
+          activityName: row.activityId ? (row.activityName ?? 'Activitate') : NO_ACTIVITY_LABEL,
+          color: row.activityColor,
+          minutesByMonth: emptyMonths(),
+          totalMinutes: 0,
+        };
+        activities.set(key, activity);
+      }
+
+      activity.minutesByMonth[index] += minutes;
+      activity.totalMinutes += minutes;
+    }
+
+    return Array.from(activities.values()).sort(
+      (left, right) =>
+        right.totalMinutes - left.totalMinutes ||
+        left.activityName.localeCompare(right.activityName, 'ro'),
+    );
+  };
+
+  const rowsByProject = new Map<string, NoProjectDaySqlRow[]>();
   for (const row of noProjectRows) {
-    const index = monthIndexOf(row.workDate);
-    const minutes = toNumber(row.minutes);
-    if (index === undefined || minutes <= 0) {
-      continue;
+    const rows = rowsByProject.get(row.projectId);
+    if (rows) {
+      rows.push(row);
+    } else {
+      rowsByProject.set(row.projectId, [row]);
     }
-
-    const key = row.activityId ?? '';
-    let activity = activities.get(key);
-    if (!activity) {
-      activity = {
-        activityId: row.activityId,
-        activityName: row.activityId ? (row.activityName ?? 'Activitate') : NO_ACTIVITY_LABEL,
-        color: row.activityColor,
-        minutesByMonth: emptyMonths(),
-        totalMinutes: 0,
-      };
-      activities.set(key, activity);
-    }
-
-    activity.minutesByMonth[index] += minutes;
-    activity.totalMinutes += minutes;
   }
+
+  const projects: NoProjectProjectRow[] = Array.from(rowsByProject.entries())
+    .map(([projectId, rows]) => {
+      const activities = shapeActivities(rows);
+      const minutesByMonth = sumByMonth(activities, monthCount);
+      return {
+        projectId,
+        projectName: rows[0].projectName,
+        activities,
+        minutesByMonth,
+        totalMinutes: sum(minutesByMonth),
+      };
+    })
+    .filter((project) => project.totalMinutes > 0)
+    .sort(
+      (left, right) =>
+        right.totalMinutes - left.totalMinutes ||
+        left.projectName.localeCompare(right.projectName, 'ro'),
+    );
 
   const loggedMinutesByMonth = emptyMonths();
   for (const row of loggedRows) {
@@ -179,18 +224,13 @@ export function shapeNoProjectHours(
     }
   }
 
-  const rows = Array.from(activities.values()).sort(
-    (left, right) =>
-      right.totalMinutes - left.totalMinutes ||
-      left.activityName.localeCompare(right.activityName, 'ro'),
-  );
-  const minutesByMonth = window.months.map((_, index) =>
-    sum(rows.map((row) => row.minutesByMonth[index])),
-  );
+  const activities = shapeActivities(noProjectRows);
+  const minutesByMonth = sumByMonth(activities, monthCount);
 
   return {
     months: window.months,
-    activities: rows,
+    activities,
+    projects,
     minutesByMonth,
     totalMinutes: sum(minutesByMonth),
     loggedMinutesByMonth,

@@ -4,6 +4,7 @@ import {
   activityTracksAssembliesOnProject,
   assemblyRemainingForActivity,
   availableWorkPlaces,
+  isProjectOfferedAt,
 } from '@fabxpert/shared';
 import type {
   ActivityDto,
@@ -20,6 +21,7 @@ import { AppHeader } from './AppHeader';
 import { AssemblyQuantities } from './AssemblyQuantities';
 import { AssemblySelect } from './AssemblySelect';
 import { ContextSubHeader } from './ContextSubHeader';
+import { InternalProjectSelect } from './InternalProjectSelect';
 import { LeaveRequestForm } from './LeaveRequestForm';
 import { MyLeaveRequests } from './MyLeaveRequests';
 import { MyTimesheets } from './MyTimesheets';
@@ -46,9 +48,10 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   const [selectedProject, setSelectedProject] = useState<ProjectOptionDto | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<ActivityDto | null>(null);
   const { activities, projects } = useMobileLookupCache();
-  /** Where hours outside any job go; the first one, should there ever be several. */
-  const internalProject = projects.find((project) => project.isInternal) ?? null;
-  const workPlaces = availableWorkPlaces(activities, internalProject !== null);
+  /** Where hours outside any job go. With several, the worker says which one. */
+  const noProjectOptions = projects.filter((project) => isProjectOfferedAt(project, 'noProject'));
+  const onlyNoProjectOption = noProjectOptions.length === 1 ? noProjectOptions[0] : null;
+  const workPlaces = availableWorkPlaces(activities, noProjectOptions.length > 0);
   const [chosenWorkPlace, setChosenWorkPlace] = useState<WorkPlace>(readStoredWorkPlace);
   // A remembered place that is no longer on offer falls back to the workshop.
   const workPlace = workPlaces.includes(chosenWorkPlace) ? chosenWorkPlace : 'workshop';
@@ -101,12 +104,12 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     storeWorkPlace(place);
   }
 
-  /** "Fără proiect": no project step, the hours go on the internal project. */
+  /** "Fără proiect" with one internal project: no project step, the hours go there. */
   function handleActivityChosenWithoutProject(activity: ActivityDto) {
-    if (!internalProject) {
+    if (!onlyNoProjectOption) {
       return;
     }
-    setSelectedProject(internalProject);
+    setSelectedProject(onlyNoProjectOption);
     setSelectedActivity(activity);
     setAssemblySelection([]);
     setProjectHasAssemblyList(false);
@@ -115,12 +118,13 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     setStep('timeEntry');
   }
 
-  /** "Alt șantier": the project step is answered with the internal project. */
+  /** "Alt șantier": the hours go on an internal project, asked for when there are several. */
   function handleOtherSiteChosen() {
-    if (!internalProject) {
+    if (onlyNoProjectOption) {
+      handleProjectChosen(onlyNoProjectOption);
       return;
     }
-    handleProjectChosen(internalProject);
+    setStep('selectInternalProject');
   }
 
   function handleProjectChosen(project: ProjectOptionDto) {
@@ -167,7 +171,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
   function handleBackFromActivity() {
     setSelectedProject(null);
     setSelectedActivity(null);
-    setStep('selectProject');
+    setStep(isOtherSite && !onlyNoProjectOption ? 'selectInternalProject' : 'selectProject');
   }
 
   function handleToggleAssembly(assembly: ProjectAssemblyDto) {
@@ -243,7 +247,8 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
       return;
     }
 
-    if (workPlace === 'noProject') {
+    // With one internal project the activity was picked on the home screen.
+    if (workPlace === 'noProject' && onlyNoProjectOption) {
       resetToProjectSelect();
       return;
     }
@@ -309,7 +314,10 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     step === 'editTimesheet';
 
   /** On site, at a place that is no project in the list. */
-  const isOtherSite = workPlace === 'site' && selectedProject?.isInternal === true;
+  const isOtherSite =
+    workPlace === 'site' &&
+    selectedProject?.isInternal === true &&
+    selectedProject.isOnSite !== true;
 
   const editProject =
     step === 'editTimesheet' && editingTimesheet ? editingTimesheet.project : null;
@@ -386,20 +394,32 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
               : isOtherSite
                 ? OTHER_SITE_LABEL
                 : workPlace === 'site'
-                  ? `${selectedProject.code} · ${WORK_PLACE_LABELS.site}`
+                  ? `${selectedProject.isInternal ? selectedProject.name : selectedProject.code} · ${WORK_PLACE_LABELS.site}`
                   : selectedProject.code
           }
           companyName={
             workPlace === 'noProject'
               ? selectedProject.name
               : isOtherSite
-                ? WORK_PLACE_LABELS.site
+                ? onlyNoProjectOption
+                  ? WORK_PLACE_LABELS.site
+                  : selectedProject.name
                 : selectedProject.company.name
           }
           projectColor={selectedProject.color}
           activityName={flowActivityLabel}
           showBack
           onBack={handleFlowBack}
+        />
+      ) : null}
+
+      {step === 'selectInternalProject' ? (
+        <ContextSubHeader
+          projectCode={OTHER_SITE_LABEL}
+          companyName={WORK_PLACE_LABELS.site}
+          projectColor={null}
+          showBack
+          onBack={resetToProjectSelect}
         />
       ) : null}
 
@@ -416,9 +436,14 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
             onPlaceChange={handleWorkPlaceChange}
             onChoose={handleProjectChosen}
             onChooseActivityWithoutProject={handleActivityChosenWithoutProject}
-            onChooseOtherSite={internalProject ? handleOtherSiteChosen : undefined}
+            internalProjects={noProjectOptions}
+            onChooseOtherSite={noProjectOptions.length > 0 ? handleOtherSiteChosen : undefined}
             onOpenMyTimesheets={handleOpenMyTimesheets}
           />
+        ) : null}
+
+        {step === 'selectInternalProject' ? (
+          <InternalProjectSelect projects={noProjectOptions} onChoose={handleProjectChosen} />
         ) : null}
 
         {step === 'selectActivity' && selectedProject ? (

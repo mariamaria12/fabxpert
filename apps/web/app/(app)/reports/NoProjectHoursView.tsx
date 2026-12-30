@@ -1,7 +1,11 @@
 'use client';
 
-import { getNoProjectHoursReport, type NoProjectHoursResponse } from '@fabxpert/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  getNoProjectHoursReport,
+  type NoProjectActivityRow,
+  type NoProjectHoursResponse,
+} from '@fabxpert/shared';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { filterChipClassName } from '@/components/filterChipStyles';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { EmptyHint, Kpi, SectionCard } from './ReportSection';
@@ -20,7 +24,36 @@ function HoursCell({ minutes, className }: { minutes: number; className: string 
   );
 }
 
+function ActivityRows({ rows, months }: { rows: NoProjectActivityRow[]; months: string[] }) {
+  return rows.map((row, index) => (
+    <tr key={row.activityId ?? 'none'} className="border-b border-border-subtle/60 last:border-0">
+      <td className="py-1.5">
+        <span className="flex items-center gap-1.5">
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: row.color ?? paletteColor(index) }}
+            aria-hidden="true"
+          />
+          <span className="whitespace-nowrap text-text-primary">{row.activityName}</span>
+        </span>
+      </td>
+      {row.minutesByMonth.map((minutes, monthIndex) => (
+        <HoursCell
+          key={months[monthIndex]}
+          minutes={minutes}
+          className="text-text-secondary"
+        />
+      ))}
+      <HoursCell minutes={row.totalMinutes} className="font-medium text-text-primary" />
+    </tr>
+  ));
+}
+
+/** Split by project only when more than one has hours; one project needs no heading. */
 function HoursTable({ report }: { report: NoProjectHoursResponse }) {
+  // Web and API deploy separately: an API from before the split sends no projects.
+  const projects = report.projects ?? [];
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
@@ -36,31 +69,34 @@ function HoursTable({ report }: { report: NoProjectHoursResponse }) {
           </tr>
         </thead>
         <tbody>
-          {report.activities.map((row, index) => (
-            <tr
-              key={row.activityId ?? 'none'}
-              className="border-b border-border-subtle/60 last:border-0"
-            >
-              <td className="py-1.5">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: row.color ?? paletteColor(index) }}
-                    aria-hidden="true"
+          {projects.length > 1 ? (
+            projects.map((project) => (
+              <Fragment key={project.projectId}>
+                <tr className="border-b border-border-subtle bg-surface-raised">
+                  <th
+                    scope="rowgroup"
+                    className="whitespace-nowrap px-1.5 py-1.5 text-left font-medium text-text-primary"
+                  >
+                    {project.projectName}
+                  </th>
+                  {project.minutesByMonth.map((minutes, monthIndex) => (
+                    <HoursCell
+                      key={report.months[monthIndex]}
+                      minutes={minutes}
+                      className="font-medium text-text-primary"
+                    />
+                  ))}
+                  <HoursCell
+                    minutes={project.totalMinutes}
+                    className="font-medium text-text-primary"
                   />
-                  <span className="whitespace-nowrap text-text-primary">{row.activityName}</span>
-                </span>
-              </td>
-              {row.minutesByMonth.map((minutes, monthIndex) => (
-                <HoursCell
-                  key={report.months[monthIndex]}
-                  minutes={minutes}
-                  className="text-text-secondary"
-                />
-              ))}
-              <HoursCell minutes={row.totalMinutes} className="font-medium text-text-primary" />
-            </tr>
-          ))}
+                </tr>
+                <ActivityRows rows={project.activities} months={report.months} />
+              </Fragment>
+            ))
+          ) : (
+            <ActivityRows rows={report.activities} months={report.months} />
+          )}
         </tbody>
         <tfoot>
           <tr className="border-t border-border text-text-primary">
@@ -180,8 +216,8 @@ export function NoProjectHoursView() {
             title="Ore fără proiect, pe activitate și lună"
             info={
               <>
-                Orele pontate pe proiectele interne, adică la „Fără proiect” pe telefon. Nu intră în
-                celelalte rapoarte. Ultima lună e cea curentă, deci e încă în curs.
+                Orele pontate pe proiectele interne, adică la „Fără proiect” și „Alt șantier” pe telefon,
+                plus proiectele interne aflate pe șantier. Nu intră în celelalte rapoarte. Ultima lună e cea curentă, deci e încă în curs.
               </>
             }
             hint={`${formatMonthLabel(report.months[0])} – ${formatMonthLabel(report.months[report.months.length - 1])}`}

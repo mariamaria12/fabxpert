@@ -23,9 +23,7 @@ describe('Internal projects and activity places (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     adminCookie = (await login(app, FIXTURES.users.admin.email, E2E_PASSWORD)).cookieHeader;
-    employee2Cookie = (
-      await login(app, FIXTURES.users.employee2.email, E2E_PASSWORD)
-    ).cookieHeader;
+    employee2Cookie = (await login(app, FIXTURES.users.employee2.email, E2E_PASSWORD)).cookieHeader;
 
     // Not ready for execution and limited to a role the employee does not have:
     // an ordinary project like this would be hidden from them.
@@ -183,9 +181,7 @@ describe('Internal projects and activity places (e2e)', () => {
       .set(authHeader(adminCookie))
       .expect(200);
 
-    const row = summary.body.projects.find(
-      (project: { id: string }) => project.id === internalId,
-    );
+    const row = summary.body.projects.find((project: { id: string }) => project.id === internalId);
     expect(row.isInternal).toBe(true);
     expect(row.totalMinutes).toBe(90);
   });
@@ -247,6 +243,71 @@ describe('Internal projects and activity places (e2e)', () => {
     });
   });
 
+  describe('with a second internal project, on site', () => {
+    let siteId: string;
+
+    beforeAll(async () => {
+      const created = await request(app.getHttpServer())
+        .post('/projects')
+        .set(authHeader(adminCookie))
+        .send({
+          name: 'E2E Service',
+          code: 'E2E-SERVICE',
+          companyId: FIXTURES.companies.c1.id,
+          isInternal: true,
+          isOnSite: true,
+        })
+        .expect(201);
+      siteId = created.body.id;
+    });
+
+    afterAll(async () => {
+      await request(app.getHttpServer()).delete(`/projects/${siteId}`).set(authHeader(adminCookie));
+    });
+
+    it('offers both to the employee, each with its own site tick', async () => {
+      const available = await request(app.getHttpServer())
+        .get('/projects/available')
+        .set(authHeader(employee2Cookie))
+        .expect(200);
+      const byId = new Map(available.body.map((project: { id: string }) => [project.id, project]));
+
+      expect(byId.get(internalId)).toMatchObject({ isInternal: true, isOnSite: false });
+      expect(byId.get(siteId)).toMatchObject({ isInternal: true, isOnSite: true });
+    });
+
+    it('keeps their hours apart in the report, and adds them up together', async () => {
+      await request(app.getHttpServer())
+        .post('/timesheets')
+        .set(authHeader(employee2Cookie))
+        .send({
+          projectId: siteId,
+          activityId: FIXTURES.activities.active.id,
+          workDate: localTodayWorkDate(),
+          durationMinutes: 45,
+        })
+        .expect(201);
+
+      const { body } = await request(app.getHttpServer())
+        .get('/reports/no-project-hours')
+        .query({ months: '1' })
+        .set(authHeader(adminCookie))
+        .expect(200);
+
+      expect(body.internalProjectCount).toBe(2);
+      expect(body.projects).toMatchObject([
+        { projectId: internalId, projectName: 'E2E Internal', minutesByMonth: [90] },
+        { projectId: siteId, projectName: 'E2E Service', minutesByMonth: [45] },
+      ]);
+      expect(body.projects[1].activities).toMatchObject([
+        { activityId: FIXTURES.activities.active.id, totalMinutes: 45 },
+      ]);
+      // The same activity on both projects is one row in the combined figures.
+      expect(body.activities).toHaveLength(1);
+      expect(body.totalMinutes).toBe(135);
+    });
+  });
+
   it('opens its assembly list to the employee, as it does its pontaj', async () => {
     await request(app.getHttpServer())
       .get(`/projects/${internalId}/assemblies`)
@@ -304,9 +365,7 @@ describe('Internal projects and activity places (e2e)', () => {
       .get('/activities')
       .set(authHeader(employee2Cookie))
       .expect(200);
-    const transit = listed.body.find(
-      (activity: { id: string }) => activity.id === created.body.id,
-    );
+    const transit = listed.body.find((activity: { id: string }) => activity.id === created.body.id);
     expect(transit.showOnSite).toBe(true);
   });
 });

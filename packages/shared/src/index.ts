@@ -45,6 +45,7 @@ export type {
   ActivityNormRow,
   ActivityNormsResponse,
   NoProjectActivityRow,
+  NoProjectProjectRow,
   NoProjectHoursResponse,
 } from './dto/report.dto';
 export {

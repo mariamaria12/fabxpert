@@ -13,6 +13,7 @@ import {
   isProjectAutoReadyForExecution,
   listActivities,
   listProjectAssemblies,
+  listProjects,
   PROJECT_STATUS_META,
   PROJECT_STATUS_VALUES,
   pickRandomProjectColor,
@@ -317,6 +318,22 @@ function findCompanyByName(companies: CompanyDto[], name: string): CompanyDto | 
   return companies.find((company) => equalsSearchText(company.name, name));
 }
 
+/** What the internal tick does on the phone, given the other internal projects not on site. */
+function describeInternalProjects(isOnSite: boolean, others: ProjectDto[]): string | null {
+  if (isOnSite) {
+    return others.length === 0
+      ? '„Fără proiect” și „Alt șantier” au nevoie de un proiect intern fără bifa „Pe șantier”. Acum nu există altul, deci nu vor apărea pe telefon.'
+      : null;
+  }
+  if (others.length === 0) {
+    return null;
+  }
+  const names = others.map((other) => other.name).join(', ');
+  return others.length === 1
+    ? `Mai există un proiect intern: ${names}. La „Fără proiect” și „Alt șantier”, angajații vor alege între ele.`
+    : `Mai există proiecte interne: ${names}. La „Fără proiect” și „Alt șantier”, angajații vor alege între ele.`;
+}
+
 export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: ProjectFormPanelProps) {
   const { showToast } = useToast();
   const businessAutofill = useBusinessAutofillProps();
@@ -339,6 +356,8 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const [companiesLoading, setCompaniesLoading] = useState(false);
   const [employeeRoles, setEmployeeRoles] = useState<EmployeeRoleDto[]>([]);
   const [employeeRolesLoading, setEmployeeRolesLoading] = useState(false);
+  /** The internal projects there are; null until loaded, or when that failed. */
+  const [internalProjects, setInternalProjects] = useState<ProjectDto[] | null>(null);
   const [editProject, setEditProject] = useState<ProjectDto | null>(null);
   const [editProjectLoading, setEditProjectLoading] = useState(false);
   /** The full project never arrived: the form holds a stub, and saving it would clear what the stub lacks. */
@@ -379,6 +398,13 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const weightFieldValue = pendingListWeight
     ? weightKgToInput(pendingListWeight.weightKg)
     : values.weight;
+  const internalProjectNotice =
+    values.isInternal && internalProjects
+      ? describeInternalProjects(
+          values.isOnSite,
+          internalProjects.filter((other) => other.id !== project?.id && !other.isOnSite),
+        )
+      : null;
   const typedPiecesPerTon = parseDecimalInput(values.piecesPerTon);
 
   useEffect(() => {
@@ -417,6 +443,30 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
       controller.abort();
     };
   }, [open, project?.company]);
+
+  useEffect(() => {
+    if (!open || !values.isInternal) {
+      return;
+    }
+
+    let cancelled = false;
+    // Only feeds a notice, so a failed load just leaves the notice out.
+    listProjects({ internal: 'only', pageSize: 100 })
+      .then((response) => {
+        if (!cancelled) {
+          setInternalProjects(response.data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setInternalProjects(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, values.isInternal]);
 
   useEffect(() => {
     if (!open) {
@@ -1093,28 +1143,27 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
           </InfoNote>
         </div>
 
-        {!values.isInternal && (
-          <div className="flex items-center gap-1.5">
-            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={values.isOnSite}
-                disabled={isBusy}
-                onChange={(event) => {
-                  updateField('isOnSite', event.target.checked);
-                  setIsOnSiteTouched(true);
-                }}
-                className="size-4 rounded border-border accent-accent"
-              />
-              Pe șantier
-            </label>
-            <InfoNote label="Pe șantier">
-              Proiectul apare angajaților pe telefon la „Pe șantier”, pentru montaj și drum.
-              Nu depinde de status, de fixare sau de bifa de mai sus: un proiect poate fi în
-              hală și pe șantier în același timp. Se bifează și se debifează doar de mână.
-            </InfoNote>
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              checked={values.isOnSite}
+              disabled={isBusy}
+              onChange={(event) => {
+                updateField('isOnSite', event.target.checked);
+                setIsOnSiteTouched(true);
+              }}
+              className="size-4 rounded border-border accent-accent"
+            />
+            Pe șantier
+          </label>
+          <InfoNote label="Pe șantier">
+            Proiectul apare angajaților pe telefon la „Pe șantier”, pentru montaj și drum.
+            Nu depinde de status, de fixare sau de bifa de mai sus: un proiect poate fi în
+            hală și pe șantier în același timp. Se bifează și se debifează doar de mână. Un
+            proiect intern bifat apare cu numele lui doar aici, nu și la „Fără proiect”.
+          </InfoNote>
+        </div>
 
         <div className="flex items-center gap-1.5">
           <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
@@ -1131,11 +1180,17 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             Proiect intern
           </label>
           <InfoNote label="Proiect intern">
-            Pentru orele care nu țin de nicio lucrare. Pe telefon apare tuturor angajaților la
-            „Fără proiect”, indiferent de bifa de mai sus și de funcții. Nu apare în lista de
+            Pentru orele care nu țin de nicio lucrare. Pe telefon e deschis tuturor angajaților la
+            „Fără proiect” și „Alt șantier”, indiferent de „Gata de execuție” și de funcții. Dacă
+            sunt mai multe, angajatul alege pe care trec orele. Nu apare în lista de
             proiecte, pe panou sau în rapoartele pe proiect; orele se numără normal la pontaj.
           </InfoNote>
         </div>
+        {internalProjectNotice && (
+          <p className="text-xs text-warning-text" role="status">
+            {internalProjectNotice}
+          </p>
+        )}
 
         <div ref={nameFieldRef}>
           <TextField

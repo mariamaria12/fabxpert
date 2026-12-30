@@ -20,7 +20,7 @@ Se trimite manual, câte unei persoane; nu există un memento automat. Dacă omu
 ## Cum fixez un proiect pe Panou?
 Apeși pe pinul de pe rândul proiectului.
 📍 Panou → tabelul „Proiecte în curs”, sau Proiecte
-Proiectele finalizate și proiectul intern nu se pot fixa. Fixarea unui proiect „În producție” îl face automat vizibil angajaților („Gata de execuție”).
+Proiectele finalizate și cele interne nu se pot fixa. Fixarea unui proiect „În producție” îl face automat vizibil angajaților („Gata de execuție”).
 
 ## Cum scot un proiect de pe Panou?
 Apeși „Anulează fixarea” pe card. Atenție: proiectul devine ascuns pentru angajați la „În hală”; dacă trebuie să rămână vizibil, bifează la loc „Gata de execuție” în formularul proiectului. Un proiect trecut în „Finalizat” se scoate singur.
@@ -35,4 +35,4 @@ Alegi „O coloană” din modul de afișare a proiectelor: textul devine mai ma
 Apeși săgeata de pe cardul proiectului sau de pe rândul din tabel. De acolo poți deschide pontajele fiecărei activități.
 
 ## Ce înseamnă „Lucru fără proiect” la orele logate?
-Sunt orele de pe proiectul intern: cele pontate la „Fără proiect” și la „Alt șantier”.
+Sunt orele de pe proiectele interne: cele pontate la „Fără proiect” și la „Alt șantier”. Sub titlu apare numele proiectului intern.

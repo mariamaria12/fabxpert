@@ -261,7 +261,7 @@ export type ProjectOptionDto = {
   notes: string | null;
   code: string;
   color: string | null;
-  /** Offered under "Fără proiect", never in the project list. */
+  /** Offered under "Fără proiect", or under "Pe șantier" when it is on site. */
   isInternal: boolean;
   /** Offered under "În hală". */
   readyForExecution: boolean;

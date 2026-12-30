@@ -5,7 +5,7 @@ Nu e în App Store sau Google Play. Se deschide https://fabxpert-mobile.vercel.a
 
 ## Cum pontează un angajat?
 1. La „Unde lucrezi?” alege locul: „În hală”, „Pe șantier” sau „Fără proiect”.
-2. Alege proiectul (la „Fără proiect” pasul lipsește).
+2. Alege proiectul (la „Fără proiect” pasul apare doar dacă sunt mai multe proiecte interne).
 3. Alege activitatea.
 4. Dacă activitatea are ansamble, alege ansamblele și bucățile.
 5. Completează data, durata și, opțional, observații, apoi „Salvează pontajul”.
@@ -13,7 +13,7 @@ Nu e în App Store sau Google Play. Se deschide https://fabxpert-mobile.vercel.a
 „Unde lucrezi?” apare doar dacă există activități și pentru „Pe șantier” sau „Fără proiect”.
 
 ## Cum pontează cineva care e pe un șantier care nu e în listă?
-Alege „Pe șantier” → „Alt șantier” și scrie în observații unde a fost. Orele merg pe proiectul intern; administratorul le poate muta ulterior pe proiectul corect.
+Alege „Pe șantier” → „Alt șantier” și scrie în observații unde a fost. Orele merg pe proiectul intern (dacă sunt mai multe, îl alege omul); administratorul le poate muta ulterior pe proiectul corect.
 
 ## Cum alege angajatul ansamblele și bucățile?
 Bifează ansamblele din listă și câte bucăți a făcut. Pe ecranul „Verifică bucățile” apasă pe un rând ca să schimbe numărul sau să apese „Scoate din pontaj”. Nu poate depăși câte au rămas de făcut.

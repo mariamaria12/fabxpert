@@ -1,5 +1,6 @@
 export type FlowStep =
   | 'selectProject'
+  | 'selectInternalProject'
   | 'selectActivity'
   | 'selectAssemblies'
   | 'assemblyQuantities'

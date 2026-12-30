@@ -39,13 +39,26 @@ test('a project is listed at the places it is marked for, and can be in both', (
   assert.equal(isProjectOfferedAt(both, 'site'), true);
 });
 
-test('an internal project is in no list, and "Fără proiect" has none', () => {
-  const internal = { isInternal: true, readyForExecution: true, isOnSite: true };
+test('an internal project holds the hours of "Fără proiect", and is no workshop job', () => {
+  const internal = { isInternal: true, readyForExecution: true, isOnSite: false };
   const job = { isInternal: false, readyForExecution: true, isOnSite: true };
 
+  assert.equal(isProjectOfferedAt(internal, 'noProject'), true);
   assert.equal(isProjectOfferedAt(internal, 'workshop'), false);
   assert.equal(isProjectOfferedAt(internal, 'site'), false);
   assert.equal(isProjectOfferedAt(job, 'noProject'), false);
+});
+
+test('an internal project marked as on site is listed there and nowhere else', () => {
+  const internalSite = { isInternal: true, readyForExecution: true, isOnSite: true };
+
+  assert.equal(isProjectOfferedAt(internalSite, 'site'), true);
+  assert.equal(isProjectOfferedAt(internalSite, 'noProject'), false);
+  assert.equal(isProjectOfferedAt(internalSite, 'workshop'), false);
+});
+
+test('an internal project cached before the site tick existed stays under "Fără proiect"', () => {
+  assert.equal(isProjectOfferedAt({ isInternal: true }, 'noProject'), true);
 });
 
 test('a project list cached before the site tick existed reads as workshop projects', () => {

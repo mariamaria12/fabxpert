@@ -4,7 +4,7 @@
 - **Productivitate**: proiectele finalizate în perioadă, orele lucrate față de cele estimate, termene, ore pe client și pe activitate.
 - **Proiecte active**: cât s-a consumat din orele estimate față de cât s-a executat.
 - **Normative**: câte ore ia o tonă, pe activitate, din proiectele finalizate.
-- **Fără proiect**: orele care nu țin de o lucrare, pe activitate și lună.
+- **Fără proiect**: orele care nu țin de o lucrare, pe activitate și lună. Dacă sunt ore pe mai multe proiecte interne, apar grupate pe proiect.
 
 📍 Rapoarte
 

@@ -14,8 +14,8 @@ export const WORK_PLACE_LABELS: Record<WorkPlace, string> = {
 
 /**
  * The entry under "Pe șantier" for a site that is no project in the list — not
- * added yet, closed long ago, or never going to be one. Its hours go on the
- * internal project.
+ * added yet, closed long ago, or never going to be one. Its hours go on an
+ * internal project, the same ones "Fără proiect" uses.
  */
 export const OTHER_SITE_LABEL = 'Alt șantier';
 
@@ -41,16 +41,20 @@ type ProjectPlaces = {
 };
 
 /**
- * Whether a project is in the list the worker picks from at a place. Internal
- * projects are in none: they are reached through "Fără proiect" and through
+ * Whether a project is in the list the worker picks from at a place. An
+ * internal project is never in the workshop: marked as on site it is listed
+ * there by name, otherwise it holds the hours of "Fără proiect" and
  * "Alt șantier".
  */
 export function isProjectOfferedAt(project: ProjectPlaces, place: WorkPlace): boolean {
-  if (project.isInternal || place === 'noProject') {
-    return false;
-  }
   if (place === 'site') {
     return project.isOnSite === true;
+  }
+  if (place === 'noProject') {
+    return project.isInternal && project.isOnSite !== true;
+  }
+  if (project.isInternal) {
+    return false;
   }
   // A list cached before the site flag existed held workshop projects only.
   return project.readyForExecution !== false;
@@ -59,7 +63,7 @@ export function isProjectOfferedAt(project: ProjectPlaces, place: WorkPlace): bo
 /**
  * The places a worker can choose from. The workshop is always there; the other
  * two appear once an activity is set up for them, and "Fără proiect" also needs
- * an internal project to log on.
+ * an internal project to log on, one that is not itself a site.
  */
 export function availableWorkPlaces(
   activities: ActivityPlaces[],

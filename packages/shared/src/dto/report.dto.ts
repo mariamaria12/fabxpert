@@ -237,11 +237,23 @@ export type NoProjectActivityRow = {
   totalMinutes: number;
 };
 
+/** The hours of one internal project, split the same way as the whole report. */
+export type NoProjectProjectRow = {
+  projectId: string;
+  projectName: string;
+  /** Most hours first. */
+  activities: NoProjectActivityRow[];
+  minutesByMonth: number[];
+  totalMinutes: number;
+};
+
 export type NoProjectHoursResponse = {
   /** The months covered, oldest first, as `YYYY-MM`; the last is the current one. */
   months: string[];
   /** Most hours first. */
   activities: NoProjectActivityRow[];
+  /** The same hours per internal project; only the ones with hours, most first. */
+  projects: NoProjectProjectRow[];
   minutesByMonth: number[];
   totalMinutes: number;
   /** Every hour logged in the same months, on any project. */

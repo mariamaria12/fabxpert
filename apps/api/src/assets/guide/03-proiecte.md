@@ -43,7 +43,13 @@ Verifică pe rând:
 ## Ce este proiectul intern și cum îl creez?
 Ține orele care nu aparțin unei lucrări: curățenie, administrativ, drumuri.
 📍 Proiecte → „Proiect nou” → bifezi **„Proiect intern”**
-Creează unul singur, de exemplu cu numele „Fără proiect” și codul INTERN. Statusul nu contează. Îl văd toți angajații, inclusiv colaboratorii externi, dar nu apare în lista obișnuită de proiecte, pe cardurile din Panou sau în rapoartele pe proiect.
+De obicei ajunge unul singur, de exemplu cu numele „Fără proiect” și codul INTERN. Statusul nu contează. Îl văd toți angajații, inclusiv colaboratorii externi, dar nu apare în lista obișnuită de proiecte, pe cardurile din Panou sau în rapoartele pe proiect.
+
+## Pot avea mai multe proiecte interne?
+Da, dar fă-o doar dacă ai nevoie de ore ținute separat pe proiect. La „Fără proiect” și „Alt șantier”, angajatul alege întâi pe care proiect intern trec orele, apoi activitatea. Cu unul singur, pasul acesta lipsește. Dacă vrei doar să deosebești felul muncii (curățenie, administrativ), adaugă activități, nu proiecte.
+
+## Pot pune un proiect intern pe șantier?
+Da. Bifezi și **„Pe șantier”** pe el, iar angajații îl văd cu numele lui în lista „Pe șantier”. Atunci nu mai apare la „Fără proiect”. Ca „Fără proiect” și „Alt șantier” să rămână pe telefon, ai nevoie de încă un proiect intern, fără bifa „Pe șantier”.
 
 ## Unde găsesc proiectul intern după ce l-am creat?
 📍 Proiecte → filtrul **„Interne”**

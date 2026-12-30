@@ -4,6 +4,7 @@ import { NotesText } from './NotesText';
 import { OTHER_SITE_LABEL, isProjectOfferedAt } from '@fabxpert/shared';
 import type { ActivityDto, MeResponse, ProjectOptionDto, WorkPlace } from '@fabxpert/shared';
 import { ActivitySelect } from './ActivitySelect';
+import { InternalProjectSelect } from './InternalProjectSelect';
 import { WorkPlaceSelect } from './WorkPlaceSelect';
 import { useMobileLookupCache } from '../context/MobileLookupCacheContext';
 import {
@@ -21,7 +22,9 @@ interface ProjectSelectProps {
   place: WorkPlace;
   onPlaceChange: (place: WorkPlace) => void;
   onChoose: (project: ProjectOptionDto) => void;
-  /** "Fără proiect": the activity is picked right here, with no project step. */
+  /** Where the hours of "Fără proiect" can go; with several, the worker picks one. */
+  internalProjects: ProjectOptionDto[];
+  /** "Fără proiect" with one internal project: the activity is picked right here. */
   onChooseActivityWithoutProject: (activity: ActivityDto) => void;
   /**
    * "Alt șantier": a site that is no project in the list. Left out when there
@@ -131,6 +134,7 @@ export function ProjectSelect({
   place,
   onPlaceChange,
   onChoose,
+  internalProjects,
   onChooseActivityWithoutProject,
   onChooseOtherSite,
   onOpenMyTimesheets,
@@ -147,7 +151,8 @@ export function ProjectSelect({
   } = useMobileLookupCache();
 
   // Each place has its own projects: the workshop the ones ready for execution,
-  // the site the ones marked as being mounted. Internal projects are in neither.
+  // the site the ones marked as being mounted. Internal projects are in
+  // neither, unless marked as a site.
   const projects = availableProjects.filter((project) => isProjectOfferedAt(project, place));
   const showOtherSite = place === 'site' && onChooseOtherSite !== undefined;
 
@@ -200,7 +205,9 @@ export function ProjectSelect({
         <WorkPlaceSelect places={places} value={place} onChange={onPlaceChange} />
       )}
 
-      {place === 'noProject' ? (
+      {place === 'noProject' && internalProjects.length > 1 ? (
+        <InternalProjectSelect projects={internalProjects} embedded onChoose={onChoose} />
+      ) : place === 'noProject' ? (
         <ActivitySelect
           untrackedActivityIds={[]}
           place="noProject"
@@ -280,13 +287,17 @@ export function ProjectSelect({
                 />
                 <span className="option-row-body">
                   <span className="option-row-title-line">
-                    <span className="option-row-title">{project.code}</span>
+                    <span className="option-row-title">
+                      {project.isInternal ? project.name : project.code}
+                    </span>
                     <FinisajBadge value={project.finisaj} />
                   </span>
                   {project.denumireLucrare && (
                     <span className="option-row-subtitle">{project.denumireLucrare}</span>
                   )}
-                  <span className="option-row-code">{project.company.name}</span>
+                  <span className="option-row-code">
+                    {project.isInternal ? project.code : project.company.name}
+                  </span>
                 </span>
               </button>
 
