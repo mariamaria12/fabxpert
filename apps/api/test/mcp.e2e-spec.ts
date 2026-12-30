@@ -702,6 +702,21 @@ describe('MCP server (e2e)', () => {
       expect(read.capitole[0].text).toContain('## Cum adaug un proiect?');
     });
 
+    it('ghid explains how to ask for a feature, with the architecture beside it', async () => {
+      const answer = await callTool(app, accessToken, 'ghid', {
+        capitole: ['cereri-de-functionalitati', 'arhitectura'],
+      });
+      const { capitole } = JSON.parse(answer.content[0].text) as {
+        capitole: { capitol: string; text: string }[];
+      };
+
+      expect(capitole.map((chapter) => chapter.capitol)).toEqual([
+        'arhitectura',
+        'cereri-de-functionalitati',
+      ]);
+      expect(capitole[1].text).toContain('CERERE FABXPERT:');
+    });
+
     it('ghid refuses a chapter that does not exist', async () => {
       const result = await callTool(app, accessToken, 'ghid', { capitole: ['salarii'] });
       expect(result.isError).toBe(true);

@@ -41,7 +41,9 @@ const PAGINATION_HINT =
 const SERVER_INSTRUCTIONS =
   'FabXpert: proiecte, pontaje, concedii și ore suplimentare ale unei firme de confecții ' +
   'metalice. Pentru întrebări despre cum se folosește aplicația („cum fac…?”, „unde găsesc…?”, ' +
-  '„de ce nu apare…?”) citește ghid înainte să răspunzi. Pentru cifre și situații concrete ' +
+  '„de ce nu apare…?”) citește ghid înainte să răspunzi. Când utilizatorul vrea ceva nou, o ' +
+  'schimbare sau raportează o problemă, citește din ghid capitolele cereri-de-functionalitati ' +
+  'și arhitectura și urmează pașii de acolo. Pentru cifre și situații concrete ' +
   'folosește celelalte tool-uri.';
 
 const cursorArgument = z.string().optional().describe('next_cursor din răspunsul anterior.');
@@ -142,7 +144,8 @@ export class McpToolsService {
         description:
           'Ghidul de utilizare FabXpert, pentru administratori: cum se face ceva în aplicație, ' +
           'unde se găsește, ce înseamnă un termen, de ce nu apare ceva. Folosește-l la orice ' +
-          'întrebare despre funcționalități. Fără argument: cuprinsul, cu întrebările din ' +
+          'întrebare despre funcționalități. Conține și arhitectura aplicației și cum se scrie ' +
+          'o cerere de funcționalitate pentru dezvoltator, cu prompturi gata făcute. Fără argument: cuprinsul, cu întrebările din ' +
           'fiecare capitol. Cu „capitole”: textul lor complet. Răspunde scurt, cu pașii și ' +
           'calea din meniu (📍), folosind numele butoanelor din ghid. Dacă ghidul nu acoperă ' +
           'întrebarea, spune asta și nu ghici; utilizatorul poate întreba dezvoltatorul aplicației.',

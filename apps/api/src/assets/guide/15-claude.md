@@ -7,6 +7,7 @@ Acolo sunt adresa și Client ID-ul de copiat în Claude, iar butonul „i” ara
 ## Ce pot întreba?
 - Cum se face ceva în aplicație („cum adaug un proiect?”).
 - Date din aplicație („câte ore de sudură s-au pontat luna trecută, pe proiect?”).
+- Cum să ceri ceva nou („vreau să cer o funcționalitate”). Claude te întreabă ce lipsește și scrie cererea pentru dezvoltator.
 
 ## Poate Claude să modifice ceva în FabXpert?
 Nu. Doar citește. Schimbările le faci tu, în aplicație.

@@ -15,7 +15,9 @@ these are the deliberate differences:
   `apps/api/src/assets/guide/*.md`, one file per chapter; it reads no data. Without
   arguments it returns the table of contents, with `capitole` the full text. To add an
   answer, add a `## Question` to the right file and deploy. The server also sends
-  `instructions` that point Claude to it.
+  `instructions` that point Claude to it. Chapters `arhitectura` and
+  `cereri-de-functionalitati` tell Claude how to turn a client's need into a request the
+  developer can paste into a coding assistant; keep the first in step with the code.
 - **Tool results (7.5).** JSON text only, no `structuredContent`: without an output schema
   the second copy only doubled the size of every answer.
 - **Logged arguments.** Stored as sent; replaced by `{ "truncated": true }` when their JSON
