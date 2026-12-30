@@ -231,6 +231,13 @@ describe('Site projects and the hours category of an activity (e2e)', () => {
       expect(created.body.activity.id).toBe(driverActivityId);
     });
 
+    it('opens its assembly list to the employee, as it does its pontaj', async () => {
+      await request(app.getHttpServer())
+        .get(`/projects/${siteProjectId}/assemblies`)
+        .set(authHeader(employee2Cookie))
+        .expect(200);
+    });
+
     it('is what the project list narrows to with onSite', async () => {
       const list = (onSite: string) =>
         request(app.getHttpServer())

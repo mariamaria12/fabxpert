@@ -15,7 +15,7 @@ import { loadAllPages } from '@/utils/loadAllPages';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
 import { SearchField } from '@/components/SearchField';
-import { FiltersToggle } from '@/components/FiltersToggle';
+import { countActiveFilters, FiltersToggle } from '@/components/FiltersToggle';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { Pagination } from '@/components/Pagination';
 import { PersonAvatar } from '@/components/PersonAvatar';
@@ -264,6 +264,7 @@ export default function PeoplePage() {
         {isMobile && !showEmptyState && (
           <FiltersToggle
             open={mobileFiltersOpen}
+            activeCount={countActiveFilters(searchInput.trim())}
             onToggle={() => setMobileFiltersOpen((current) => !current)}
           />
         )}

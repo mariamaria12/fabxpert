@@ -724,11 +724,12 @@ export class AssemblyService {
       where: {
         id: projectId,
         ...notDeleted(),
-        // The same rule as for logging time: an internal project is open to everyone.
+        // The same rule as for logging time: an internal project is open to
+        // everyone, a job while it is in the workshop or on site.
         OR: [
           { isInternal: true },
           {
-            readyForExecution: true,
+            AND: [{ OR: [{ readyForExecution: true }, { isOnSite: true }] }],
             ...buildEmployeeRoleVisibilityWhere(
               visibility.employeeRoleId,
               visibility.restrictedProjects,

@@ -36,6 +36,8 @@ export type ProjectListReturnState = {
   /** Role ids, or `everyone`. */
   visibleFor?: string[];
   readyForExecution?: boolean;
+  internalOnly?: boolean;
+  onSiteOnly?: boolean;
   sortBy?: ProjectListSortBy;
   sortOrder?: SortOrder;
 };
@@ -86,6 +88,12 @@ function writeListState(params: URLSearchParams, list: ProjectListReturnState) {
   if (list.readyForExecution !== undefined) {
     params.set('ready', list.readyForExecution ? '1' : '0');
   }
+  if (list.internalOnly) {
+    params.set('internal', '1');
+  }
+  if (list.onSiteOnly) {
+    params.set('site', '1');
+  }
   if (list.sortBy) {
     params.set('sort', list.sortBy);
   }
@@ -116,6 +124,12 @@ function readListState(params: URLSearchParams): ProjectListReturnState | undefi
   const ready = params.get('ready');
   if (ready === '1' || ready === '0') {
     list.readyForExecution = ready === '1';
+  }
+  if (params.get('internal') === '1') {
+    list.internalOnly = true;
+  }
+  if (params.get('site') === '1') {
+    list.onSiteOnly = true;
   }
   const sortBy = PROJECT_LIST_SORT_BY_VALUES.find((value) => value === params.get('sort'));
   const sortOrder = SORT_ORDER_VALUES.find((value) => value === params.get('order'));

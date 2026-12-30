@@ -30,7 +30,7 @@ import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { ProjectAssemblyCountCell } from './ProjectAssemblyCountCell';
 import { ProjectProgressCell } from './ProjectProgressCell';
 import { Pagination } from '@/components/Pagination';
-import { FiltersToggle } from '@/components/FiltersToggle';
+import { countActiveFilters, FiltersToggle } from '@/components/FiltersToggle';
 import { ProjectListFilters } from '@/components/ProjectListFilters';
 import {
   TABLE_DETAILS_VIEW_IDS,
@@ -141,8 +141,8 @@ export default function ProjectsPage() {
     returnedList?.readyForExecution ?? null,
   );
   // Internal projects are not jobs: the list shows them only on request.
-  const [internalOnly, setInternalOnly] = useState(false);
-  const [onSiteOnly, setOnSiteOnly] = useState(false);
+  const [internalOnly, setInternalOnly] = useState(returnedList?.internalOnly ?? false);
+  const [onSiteOnly, setOnSiteOnly] = useState(returnedList?.onSiteOnly ?? false);
   const [view, setView] = useViewPreference('projects-list', TABLE_DETAILS_VIEW_IDS, 'table');
   const isMobile = useIsMobile();
   // Phones show the toggle next to "Proiect nou", so the filter bar is controlled here.
@@ -152,7 +152,9 @@ export default function ProjectsPage() {
       returnedList?.search ||
         returnedList?.statuses ||
         returnedList?.visibleFor ||
-        returnedList?.readyForExecution !== undefined,
+        returnedList?.readyForExecution !== undefined ||
+        returnedList?.internalOnly ||
+        returnedList?.onSiteOnly,
     ),
   );
   const deepLinkEditId = searchParams.get('edit');
@@ -432,8 +434,9 @@ export default function ProjectsPage() {
         className: 'text-text-secondary overflow-visible',
         render: (row) => (
           <ProjectVisibleForCell
-            roles={row.visibleForRoles}
-            readyForExecution={row.readyForExecution || row.isOnSite}
+            // An internal project is open to everyone, whatever its ticks and roles say.
+            roles={row.isInternal ? [] : row.visibleForRoles}
+            readyForExecution={row.readyForExecution || row.isOnSite || row.isInternal}
           />
         ),
       },
@@ -447,9 +450,20 @@ export default function ProjectsPage() {
     statuses: statusFilters.length > 0 ? statusFilters : undefined,
     visibleFor: visibilityFilters.length > 0 ? visibilityFilters : undefined,
     readyForExecution: readyForExecution ?? undefined,
+    internalOnly: internalOnly || undefined,
+    onSiteOnly: onSiteOnly || undefined,
     sortBy,
     sortOrder,
-  }), [debouncedSearch, statusFilters, visibilityFilters, readyForExecution, sortBy, sortOrder]);
+  }), [
+    debouncedSearch,
+    statusFilters,
+    visibilityFilters,
+    readyForExecution,
+    internalOnly,
+    onSiteOnly,
+    sortBy,
+    sortOrder,
+  ]);
 
   const loadSeqRef = useRef(0);
   const loadProjects = useCallback(async () => {
@@ -582,6 +596,14 @@ export default function ProjectsPage() {
         {isMobile && !showEmptyState && (
           <FiltersToggle
             open={mobileFiltersOpen}
+            activeCount={countActiveFilters(
+              searchInput.trim(),
+              statusFilters.length,
+              visibilityFilters.length,
+              readyForExecution !== null,
+              internalOnly,
+              onSiteOnly,
+            )}
             onToggle={() => setMobileFiltersOpen((current) => !current)}
           />
         )}
@@ -665,7 +687,7 @@ export default function ProjectsPage() {
               defaultExpandedIds={returnProjectId ? [returnProjectId] : undefined}
               renderActions={(project) => (
                 <>
-                  {project.status !== 'FINALIZAT' && (
+                  {project.status !== 'FINALIZAT' && !project.isInternal && (
                     <ProjectPinButton project={project} onToggled={handlePinToggled} />
                   )}
                   <ProjectRowActions

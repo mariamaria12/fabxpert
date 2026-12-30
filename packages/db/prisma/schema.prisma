@@ -132,8 +132,8 @@ model EmployeeRole {
 /// Hours counted apart from ordinary work — the road to a site as the driver,
 /// or as a passenger. The admin keeps the list; an activity points at one.
 /// The rule for a day is `splitDayByHoursCategory` in the shared package; the
-/// overtime balance does not apply it yet. The app only counts hours: what a
-/// category is paid is decided outside it.
+/// overtime balance and the accounting pontaj apply it from January 2027. The
+/// app only counts hours: what a category is paid is decided outside it.
 model HoursCategory {
   id             String    @id @default(uuid())
   name           String    @unique

@@ -7,8 +7,8 @@ export type EmployeeProjectVisibilityContext = {
 };
 
 /**
- * Employee project visibility for `GET /projects/available`:
- * - readyForExecution = true
+ * The role part of what an employee sees of a job. The caller adds that the job
+ * is ready for execution or on site; internal projects skip this check.
  * - default: no linked roles → visible to everyone; linked roles → own role must match
  * - restrictedProjects: only projects that explicitly include the employee's role
  *   (unrestricted "Toți" projects are hidden; no role → no projects)

@@ -3,7 +3,7 @@
 import type { ProjectStatus } from '@fabxpert/shared';
 import { useEffect, useState } from 'react';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { FiltersToggle } from '@/components/FiltersToggle';
+import { countActiveFilters, FiltersToggle } from '@/components/FiltersToggle';
 import { InfoNote } from '@/components/InfoNote';
 import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
 import { SearchField } from '@/components/SearchField';
@@ -126,6 +126,14 @@ export function ProjectListFilters({
         <div className="flex justify-end">
           <FiltersToggle
             open={mobileFiltersOpen}
+            activeCount={countActiveFilters(
+              search?.value.trim(),
+              statusValues.length,
+              visibilityValues.length,
+              readyForExecution !== null,
+              internalOnly?.value,
+              onSiteOnly?.value,
+            )}
             onToggle={() => setMobileFiltersOpen((current) => !current)}
           />
         </div>

@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { SearchField } from '@/components/SearchField';
 import { ActiveProjectsView } from './ActiveProjectsView';
@@ -176,7 +177,7 @@ export function ReportsView() {
 
       {/* Filters the projects already on the tab; the last two list none. */}
       {(tab === 'productivity' || tab === 'active') && (
-        <ListFilters className="mt-4 max-w-md">
+        <ListFilters activeCount={countActiveFilters(projectSearch.trim())} className="mt-4 max-w-md">
           <SearchField
             id="reports-project-search"
             value={projectSearch}

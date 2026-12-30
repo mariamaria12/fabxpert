@@ -11,7 +11,7 @@ import { CompanyFormPanel } from './CompanyFormPanel';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
 import { SearchField } from '@/components/SearchField';
-import { FiltersToggle } from '@/components/FiltersToggle';
+import { countActiveFilters, FiltersToggle } from '@/components/FiltersToggle';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { Pagination } from '@/components/Pagination';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
@@ -187,6 +187,7 @@ export default function CompaniesPage() {
         {isMobile && !showEmptyState && (
           <FiltersToggle
             open={mobileFiltersOpen}
+            activeCount={countActiveFilters(searchInput.trim())}
             onToggle={() => setMobileFiltersOpen((current) => !current)}
           />
         )}

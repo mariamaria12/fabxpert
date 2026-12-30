@@ -13,6 +13,7 @@ import {
 } from '@fabxpert/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { SearchField } from '@/components/SearchField';
 import { SearchableSelect } from '@/components/SearchableSelect';
@@ -247,7 +248,16 @@ export default function TasksPage() {
         ))}
       </div>
 
-      <ListFilters className="mt-4">
+      <ListFilters
+        activeCount={countActiveFilters(
+          search.trim(),
+          projectId,
+          scope === 'all' && assigneeUserId,
+          due,
+          !includeDone,
+        )}
+        className="mt-4"
+      >
         <div className="max-w-md">
           <SearchField
             id="tasks-search"

@@ -15,6 +15,7 @@ import { LeaveCalendarView } from './LeaveCalendarView';
 import { LeaveFormPanel } from './LeaveFormPanel';
 import { LeaveReviewPanel } from './LeaveReviewPanel';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { Pagination } from '@/components/Pagination';
 import { SearchableSelect } from '@/components/SearchableSelect';
@@ -431,7 +432,7 @@ export function LeaveRequestsTab({ onBalancesRefresh, refreshToken = 0 }: LeaveR
         )}
       </div>
 
-      <ListFilters className="mt-4 max-w-3xl">
+      <ListFilters activeCount={countActiveFilters(typeFilter, personId)} className="mt-4 max-w-3xl">
         <div className="grid gap-3 sm:grid-cols-2">
           <SearchableSelect
             id="leave-type-filter"

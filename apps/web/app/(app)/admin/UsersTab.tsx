@@ -6,6 +6,7 @@ import { UserFormPanel } from './UserFormPanel';
 import { ImpersonationModal } from './impersonation/ImpersonationModal';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { Pagination } from '@/components/Pagination';
 import { SearchField } from '@/components/SearchField';
@@ -352,7 +353,7 @@ export function UsersTab({ active }: UsersTabProps) {
         )}
       </div>
 
-      <ListFilters className="mt-4 max-w-md">
+      <ListFilters activeCount={countActiveFilters(searchInput.trim())} className="mt-4 max-w-md">
         <SearchField
           id="users-search"
           value={searchInput}

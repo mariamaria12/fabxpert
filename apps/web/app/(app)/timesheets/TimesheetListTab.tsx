@@ -15,7 +15,7 @@ import {
 } from '@fabxpert/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiltersToggle } from '@/components/FiltersToggle';
+import { countActiveFilters, FiltersToggle } from '@/components/FiltersToggle';
 import { MobileHeaderAction } from '@/components/MobileHeaderAction';
 import { SearchField } from '@/components/SearchField';
 import { PeriodFilter } from '@/components/PeriodFilter';
@@ -825,6 +825,11 @@ export function TimesheetListTab() {
           {isMobile && (
             <FiltersToggle
               open={mobileFiltersOpen}
+              activeCount={countActiveFilters(
+                searchInput.trim() || linkedPersonId,
+                projectId,
+                activityId,
+              )}
               onToggle={() => setMobileFiltersOpen((current) => !current)}
             />
           )}

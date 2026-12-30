@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { filterChipClassName } from '@/components/filterChipStyles';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { PersonName } from '@/components/PersonAvatar';
 import { SearchableSelect } from '@/components/SearchableSelect';
@@ -459,7 +460,7 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
         ) : null}
       </div>
 
-      <ListFilters className="mt-4 max-w-3xl">
+      <ListFilters activeCount={countActiveFilters(search.trim(), role)} className="mt-4 max-w-3xl">
         <div className="grid gap-3 sm:grid-cols-2">
           <SearchField
             id="accounting-person-search"

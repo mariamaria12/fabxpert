@@ -283,8 +283,9 @@ function ProjectDetailsRow({
               </Field>
               <Field icon={<TablerIcon name="ti-eye" />} label="Vizibil pentru">
                 <ProjectVisibleForCell
-                  roles={project.visibleForRoles}
-                  readyForExecution={project.readyForExecution || project.isOnSite}
+                  // An internal project is open to everyone, whatever its ticks and roles say.
+                  roles={project.isInternal ? [] : project.visibleForRoles}
+                  readyForExecution={project.readyForExecution || project.isOnSite || project.isInternal}
                 />
               </Field>
               <Field icon={<AssemblyIcon />} label="Ansamble">

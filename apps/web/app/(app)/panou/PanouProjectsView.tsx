@@ -33,6 +33,7 @@ import {
 import { FinisajBadge } from '@/components/FinisajBadge';
 import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { Pagination } from '@/components/Pagination';
+import { countActiveFilters } from '@/components/FiltersToggle';
 import { ListFilters } from '@/components/ListFilters';
 import { ProjectListFilters } from '@/components/ProjectListFilters';
 import { SearchField } from '@/components/SearchField';
@@ -546,7 +547,7 @@ const ProjectTableSection = forwardRef<
       {/* Full filters on the in-progress table; the completed one gets only the
           search field. Both collapse on phones. */}
       {statusGroup === 'completed' && (
-        <ListFilters className="mt-3 max-w-md">
+        <ListFilters activeCount={countActiveFilters(searchInput.trim())} className="mt-3 max-w-md">
           <SearchField
             id="panou-completed-search"
             value={searchInput}
