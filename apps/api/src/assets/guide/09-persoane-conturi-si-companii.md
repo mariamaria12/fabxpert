@@ -20,7 +20,7 @@ Angajatul nu își poate schimba singur parola din aplicație.
 E deconectat imediat, iar pontajele lui rămân. Nu șterge contul dacă vrei doar să îi oprești accesul.
 
 ## Ce înseamnă „Office”, „Prezență automată” și „Angajat extern”?
-- **Office**: nu apare la „Nu au pontat”. Administratorii sunt automat Office.
+- **Office**: nu apare la „Nu au pontat” și nici în documentul contabil, chiar dacă pontează. Nu bifa pentru cineva care trebuie să fie în document. Administratorii sunt automat Office; cu „Prezență automată” apar totuși în document.
 - **Prezență automată** (doar la administratori): nu pontează, dar apare prezent în documentul contabil și nu are ore suplimentare.
 - **Angajat extern (colaborator)**: nu intră în documentul contabil și în orele suplimentare, nu primește sondaje și vede doar proiectele alocate funcției lui.
 

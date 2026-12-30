@@ -6,7 +6,7 @@ O cerere peste sold e semnalată, dar se poate aproba. Decizia se poate schimba 
 
 ## Cum adaug un concediu pentru cineva?
 📍 Concedii → „Adaugă concediu”
-Alegi angajatul, tipul și perioada. Nu se acceptă perioade care se suprapun cu alt concediu al lui.
+Alegi angajatul, tipul și perioada. Cererea se salvează „În așteptare”: apasă apoi „Aprobă” pe ea, la Cereri. Până atunci zilele nu scad din sold și apar ca zile fără pontaj la Contabilitate. Nu se acceptă perioade care se suprapun cu alt concediu al lui.
 
 ## Ce tipuri de concediu există?
 - **Odihnă**: scade din zilele alocate.

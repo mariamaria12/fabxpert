@@ -36,4 +36,4 @@ Soldul trece în luna următoare și se aprobă odată cu ea. Până atunci orel
 
 ## Cum schimb norma zilnică a cuiva?
 📍 Administrare → Utilizatori → editezi contul → „Normă zilnică (ore)”
-Gol înseamnă 9 ore. Norma nouă se aplică și la calculul zilelor trecute care nu sunt încă aprobate.
+Gol înseamnă 9 ore. Atenție: norma nouă se aplică la toate lunile, și la cele deja aprobate sau exportate. După schimbare, verifică lunile vechi la Aprobări: pot apărea cu „De reaprobat”, iar un export nou poate avea alte ore.
