@@ -33,6 +33,16 @@ enum ProjectStatus {
   SUSPENDAT // On Hold
 }
 
+/// What an activity's hours are: work, or the road to and from a site, as a
+/// passenger or as the driver. The rule for a day's transit is `splitTransitDay`
+/// in the shared package; the overtime balance does not apply it yet. The app
+/// only counts hours: what each kind is paid is decided outside it.
+enum ActivityHoursKind {
+  WORK
+  TRANSIT_PASSENGER
+  TRANSIT_DRIVER
+}
+
 enum LeaveType {
   ODIHNA // Annual leave — consumes annualLeaveDays balance when approved
   MEDICAL // Medical leave — does not affect balance
@@ -147,6 +157,9 @@ model Activity {
   showInWorkshop     Boolean @default(true)
   showOnSite         Boolean @default(false)
   showWithoutProject Boolean @default(false)
+  /// Work, or the road to and from a site. Read from the activity, never from
+  /// its name, so the rows can be renamed and more of a kind can be added.
+  hoursKind          ActivityHoursKind @default(WORK)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
@@ -337,6 +350,11 @@ model Project {
   /// and it stays out of the project list, the panou cards and the per-project
   /// and per-client reports.
   isInternal        Boolean       @default(false)
+  /// Offered under "Pe șantier" in the mobile app. Set by hand and independent
+  /// of `readyForExecution` and of the status: part of a job can be in the
+  /// workshop while another part is being mounted, and mounting often goes on
+  /// after the job is closed.
+  isOnSite          Boolean       @default(false)
   isPinned          Boolean       @default(false)
   indexPanou        Int?
   panouColumn       Int?

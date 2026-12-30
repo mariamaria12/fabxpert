@@ -13,10 +13,14 @@ import {
   updateActivitySchema,
   updateEmployeeRole,
   updateEmployeeRoleSchema,
+  ACTIVITY_HOURS_KINDS,
+  ACTIVITY_HOURS_KIND_LABELS,
   WORK_PLACES,
   WORK_PLACE_LABELS,
   isActivityShownAt,
+  isTransitHoursKind,
   type ActivityDto,
+  type ActivityHoursKind,
   type WorkPlace,
   type CreateActivityInput,
   type CreateEmployeeRoleInput,
@@ -104,6 +108,34 @@ const ACTIVITY_PLACES = {
     return places.map((place) => ACTIVITY_PLACE_SHORT_LABELS[place]).join(', ');
   },
 } as const;
+
+/** Work, or the road to a site as a passenger or as the driver. */
+const ACTIVITY_HOURS_KIND = {
+  label: 'Felul orelor',
+  hint: 'Tranzitul e drumul spre și de la șantier. Orele de pasager și cele de șofer se țin separat.',
+  options: ACTIVITY_HOURS_KINDS.map((kind) => ({
+    id: kind,
+    label: ACTIVITY_HOURS_KIND_LABELS[kind],
+  })),
+  defaultId: 'WORK',
+  read: (item: ActivityDto) => item.hoursKind,
+  // Work is the usual case and says nothing. The row is narrow, so the badge
+  // keeps the one word that tells the two kinds of transit apart.
+  badge: (item: ActivityDto) =>
+    isTransitHoursKind(item.hoursKind)
+      ? {
+          label: item.hoursKind === 'TRANSIT_DRIVER' ? 'Șofer' : 'Pasager',
+          title: ACTIVITY_HOURS_KIND_LABELS[item.hoursKind],
+        }
+      : null,
+  // The road is logged on site and has no assemblies; the admin can still change both.
+  suggestOnPick: (id: string) =>
+    isTransitHoursKind(toActivityHoursKind(id)) ? { flag: false, choices: ['site'] } : null,
+} as const;
+
+function toActivityHoursKind(id: string): ActivityHoursKind {
+  return ACTIVITY_HOURS_KINDS.find((kind) => kind === id) ?? 'WORK';
+}
 
 function activityPlacesInput(choices: string[]) {
   return {
@@ -235,6 +267,7 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
+                hoursKind: toActivityHoursKind(values.kind),
                 ...activityPlacesInput(values.choices),
                 ...(values.color ? { color: values.color } : {}),
               })}
@@ -242,6 +275,7 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
+                hoursKind: toActivityHoursKind(values.kind),
                 ...activityPlacesInput(values.choices),
                 // "Fără culoare" on edit removes it, so it goes out as null.
                 color: values.color || null,
@@ -250,6 +284,7 @@ export default function AdminPage() {
               getDotColor={(item) => item.color ?? 'var(--color-border-subtle)'}
               flag={ACTIVITY_ASSEMBLY_FLAG}
               choiceGroup={ACTIVITY_PLACES}
+              kind={ACTIVITY_HOURS_KIND}
             />
           </div>
         )}

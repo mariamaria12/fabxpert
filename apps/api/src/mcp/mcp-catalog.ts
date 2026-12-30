@@ -1,4 +1,5 @@
 import {
+  ActivityHoursKind,
   LeaveStatus,
   LeaveType,
   NotificationKind,
@@ -218,6 +219,10 @@ export const CATALOG: Record<EntityName, CatalogEntity> = {
         'isInternal',
         'Proiect intern: ține orele care nu aparțin niciunei lucrări („Fără proiect” pe telefon). Nu e o lucrare, deci se lasă deoparte din analizele pe proiect și pe client.',
       ),
+      pe_santier: flag(
+        'isOnSite',
+        'Bifat „pe șantier”: pe telefon apare în lista de la „Pe șantier”, indiferent de status și de „gata de execuție”.',
+      ),
       fixat_in_panou: flag('isPinned', 'Fixat în panou.'),
       coloana_panou: int('panouColumn', 'Coloana din panou.'),
       pozitie_panou: int('indexPanou', 'Poziția în coloana din panou.'),
@@ -306,6 +311,11 @@ export const CATALOG: Record<EntityName, CatalogEntity> = {
       apare_fara_proiect: flag(
         'showWithoutProject',
         'Pe telefon apare la „Fără proiect” (ore pe proiectul intern).',
+      ),
+      fel_ore: choice(
+        'hoursKind',
+        Object.values(ActivityHoursKind),
+        'Felul orelor: WORK = lucru; TRANSIT_PASSENGER și TRANSIT_DRIVER = drumul spre și de la șantier, ca pasager sau ca șofer.',
       ),
       creat_la: createdAt,
       modificat_la: updatedAt,

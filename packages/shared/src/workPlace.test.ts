@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availableWorkPlaces, isActivityShownAt } from './workPlace';
+import { availableWorkPlaces, isActivityShownAt, isProjectOfferedAt } from './workPlace';
 
 const welding = { showInWorkshop: true, showOnSite: false, showWithoutProject: true };
 const transit = { showInWorkshop: false, showOnSite: true, showWithoutProject: false };
@@ -24,4 +24,33 @@ test('"Fără proiect" needs an internal project to log on', () => {
     'site',
     'noProject',
   ]);
+});
+
+test('a project is listed at the places it is marked for, and can be in both', () => {
+  const inWorkshop = { isInternal: false, readyForExecution: true, isOnSite: false };
+  const beingMounted = { isInternal: false, readyForExecution: false, isOnSite: true };
+  const both = { isInternal: false, readyForExecution: true, isOnSite: true };
+
+  assert.equal(isProjectOfferedAt(inWorkshop, 'workshop'), true);
+  assert.equal(isProjectOfferedAt(inWorkshop, 'site'), false);
+  assert.equal(isProjectOfferedAt(beingMounted, 'workshop'), false);
+  assert.equal(isProjectOfferedAt(beingMounted, 'site'), true);
+  assert.equal(isProjectOfferedAt(both, 'workshop'), true);
+  assert.equal(isProjectOfferedAt(both, 'site'), true);
+});
+
+test('an internal project is in no list, and "Fără proiect" has none', () => {
+  const internal = { isInternal: true, readyForExecution: true, isOnSite: true };
+  const job = { isInternal: false, readyForExecution: true, isOnSite: true };
+
+  assert.equal(isProjectOfferedAt(internal, 'workshop'), false);
+  assert.equal(isProjectOfferedAt(internal, 'site'), false);
+  assert.equal(isProjectOfferedAt(job, 'noProject'), false);
+});
+
+test('a project list cached before the site tick existed reads as workshop projects', () => {
+  const cached = { isInternal: false };
+
+  assert.equal(isProjectOfferedAt(cached, 'workshop'), true);
+  assert.equal(isProjectOfferedAt(cached, 'site'), false);
 });

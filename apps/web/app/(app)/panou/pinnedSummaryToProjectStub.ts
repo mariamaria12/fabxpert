@@ -19,6 +19,7 @@ export function pinnedSummaryToProjectStub(row: PinnedProjectSummaryRow): Projec
     readyForExecution: row.readyForExecution,
     // A pinned project is never internal.
     isInternal: false,
+    isOnSite: row.isOnSite ?? false,
     isPinned: true,
     indexPanou: row.indexPanou,
     panouColumn: row.panouColumn,

@@ -251,8 +251,10 @@ describe('Authorization (e2e)', () => {
         'finisaj',
         'id',
         'isInternal',
+        'isOnSite',
         'name',
         'notes',
+        'readyForExecution',
         'untrackedActivityIds',
       ]);
       expect(project.company).toEqual({ name: expect.any(String) });

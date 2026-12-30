@@ -664,6 +664,7 @@ export class TimesheetService {
         select: {
           id: true,
           readyForExecution: true,
+          isOnSite: true,
           piecesPerTon: true,
           weight: true,
           weldLengthMeters: true,
@@ -682,6 +683,7 @@ export class TimesheetService {
         project.id,
         {
           readyForExecution: project.readyForExecution,
+          isOnSite: project.isOnSite,
           piecesPerTon: project.piecesPerTon,
           weight: project.weight,
           weldLengthMeters: project.weldLengthMeters,
@@ -697,6 +699,7 @@ export class TimesheetService {
         return {
           ...project,
           readyForExecution: meta?.readyForExecution ?? false,
+          isOnSite: meta?.isOnSite ?? false,
           visibleForRoles: meta?.visibleForRoles ?? [],
           progressPercent: progress.get(project.id) ?? null,
           piecesPerTon: meta?.piecesPerTon ?? null,
@@ -1057,11 +1060,12 @@ export class TimesheetService {
         ...notDeleted(),
         ...(requireEmployeeVisibility && visibility
           ? {
-              // Work outside any job is open to every employee.
+              // Work outside any job is open to every employee. A job is open
+              // while it is in the workshop or on site, to the roles that see it.
               OR: [
                 { isInternal: true },
                 {
-                  readyForExecution: true,
+                  AND: [{ OR: [{ readyForExecution: true }, { isOnSite: true }] }],
                   ...buildEmployeeRoleVisibilityWhere(
                     visibility.employeeRoleId,
                     visibility.restrictedProjects,

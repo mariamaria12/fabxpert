@@ -34,6 +34,8 @@ interface TimeEntryProps {
   activity: ActivityDto;
   /** Empty on the "helped with the assembling" path and on activities without a list. */
   assemblies: AssemblySelection[];
+  /** Asks for something specific in the notes; they stay optional. */
+  notesPlaceholder?: string;
   /** Filled in earlier for this same pontaj, before going back to the pieces. */
   draft: TimeEntryDraft | null;
   onDraftChange: (draft: TimeEntryDraft) => void;
@@ -45,6 +47,7 @@ export function TimeEntry({
   project,
   activity,
   assemblies,
+  notesPlaceholder = 'Detalii despre lucrare…',
   draft,
   onDraftChange,
   onEditAssemblies,
@@ -166,7 +169,7 @@ export function TimeEntry({
           <textarea
             className="notes-textarea"
             rows={3}
-            placeholder="Detalii despre lucrare…"
+            placeholder={notesPlaceholder}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             {...businessAutofill}

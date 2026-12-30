@@ -88,6 +88,7 @@ interface ProjectFormValues {
   dueDate: string;
   color: string | null;
   readyForExecution: boolean;
+  isOnSite: boolean;
   isInternal: boolean;
   visibleForRoleIds: string[];
   untrackedActivityIds: string[];
@@ -109,6 +110,7 @@ const EMPTY_FORM: ProjectFormValues = {
   dueDate: '',
   color: null,
   readyForExecution: false,
+  isOnSite: false,
   isInternal: false,
   visibleForRoleIds: [],
   untrackedActivityIds: [],
@@ -131,6 +133,7 @@ function projectToFormValues(project: ProjectDto): ProjectFormValues {
     dueDate: project.dueDate ? workDateToDayKey(project.dueDate) : '',
     color: project.color,
     readyForExecution: project.readyForExecution,
+    isOnSite: project.isOnSite ?? false,
     isInternal: project.isInternal ?? false,
     visibleForRoleIds: (project.visibleForRoles ?? []).map((role) => role.id),
     untrackedActivityIds: project.untrackedActivityIds ?? [],
@@ -254,6 +257,7 @@ function buildCreatePayload(values: ProjectFormValues, numbers: ProjectFormNumbe
     companyId: values.companyId,
     status: values.status,
     readyForExecution: values.readyForExecution,
+    isOnSite: values.isOnSite,
     isInternal: values.isInternal,
     visibleForRoleIds: values.visibleForRoleIds,
     ...(values.startDate ? { startDate: values.startDate } : {}),
@@ -268,6 +272,7 @@ function buildUpdatePayload(
   readyForExecutionTouched: boolean,
   untrackedActivitiesTouched: boolean,
   isInternalTouched: boolean,
+  isOnSiteTouched: boolean,
 ) {
   return {
     name: values.name,
@@ -285,6 +290,7 @@ function buildUpdatePayload(
     ...(readyForExecutionTouched ? { readyForExecution: values.readyForExecution } : {}),
     // Left out unless ticked by hand, so a form opened from a stub cannot clear it.
     ...(isInternalTouched ? { isInternal: values.isInternal } : {}),
+    ...(isOnSiteTouched ? { isOnSite: values.isOnSite } : {}),
     visibleForRoleIds: values.visibleForRoleIds,
     // Left out unless changed here, so a form opened from a stub cannot clear the set.
     ...(untrackedActivitiesTouched ? { untrackedActivityIds: values.untrackedActivityIds } : {}),
@@ -338,6 +344,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
   const [editProjectLoadFailed, setEditProjectLoadFailed] = useState(false);
   const [readyForExecutionTouched, setReadyForExecutionTouched] = useState(false);
   const [isInternalTouched, setIsInternalTouched] = useState(false);
+  const [isOnSiteTouched, setIsOnSiteTouched] = useState(false);
   const [untrackedActivitiesTouched, setUntrackedActivitiesTouched] = useState(false);
   const [trackingActivities, setTrackingActivities] = useState<ActivityDto[]>([]);
   const [trackingActivitiesLoading, setTrackingActivitiesLoading] = useState(false);
@@ -429,6 +436,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
     setEditProjectLoadFailed(false);
     setReadyForExecutionTouched(false);
     setIsInternalTouched(false);
+    setIsOnSiteTouched(false);
     setUntrackedActivitiesTouched(false);
     setPiecesByActivity(null);
 
@@ -830,6 +838,7 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
         readyForExecutionTouched,
         untrackedActivitiesTouched,
         isInternalTouched,
+        isOnSiteTouched,
       ),
     );
     if (!parsed.success) {
@@ -1082,6 +1091,29 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             dacă proiectul e fixat și în producție, altfel debifat. Poți schimba oricând manual.
           </p>
         </div>
+
+        {!values.isInternal && (
+          <div>
+            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={values.isOnSite}
+                disabled={isBusy}
+                onChange={(event) => {
+                  updateField('isOnSite', event.target.checked);
+                  setIsOnSiteTouched(true);
+                }}
+                className="size-4 rounded border-border accent-accent"
+              />
+              Pe șantier
+            </label>
+            <p className="mt-1.5 text-xs text-text-muted">
+              Proiectul apare angajaților pe telefon la „Pe șantier”, pentru montaj și drum.
+              Nu depinde de status, de fixare sau de bifa de mai sus: un proiect poate fi în
+              hală și pe șantier în același timp. Se bifează și se debifează doar de mână.
+            </p>
+          </div>
+        )}
 
         <div>
           <label className="inline-flex items-center gap-2 text-sm text-text-secondary">

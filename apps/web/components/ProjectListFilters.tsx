@@ -41,6 +41,11 @@ export type ProjectListFiltersProps = {
     value: boolean;
     onChange: (value: boolean) => void;
   };
+  /** Narrows the list to the projects offered under "Pe șantier"; omit to leave it out. */
+  onSiteOnly?: {
+    value: boolean;
+    onChange: (value: boolean) => void;
+  };
   search?: {
     value: string;
     onChange: (value: string) => void;
@@ -62,6 +67,7 @@ export function ProjectListFilters({
   readyForExecution,
   onReadyForExecutionChange,
   internalOnly,
+  onSiteOnly,
   search,
   className,
   mobileOpen,
@@ -199,17 +205,33 @@ export function ProjectListFilters({
       </div>
       )}
 
-      {showFilterControls && internalOnly && (
-        <label className="mt-3 inline-flex items-center gap-2 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={internalOnly.value}
-            onChange={(event) => internalOnly.onChange(event.target.checked)}
-            className="size-4 rounded border-border accent-accent"
-          />
-          Interne
-          <span className="text-xs text-text-muted">proiectele pentru lucru fără proiect</span>
-        </label>
+      {showFilterControls && (internalOnly || onSiteOnly) && (
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          {onSiteOnly && (
+            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={onSiteOnly.value}
+                onChange={(event) => onSiteOnly.onChange(event.target.checked)}
+                className="size-4 rounded border-border accent-accent"
+              />
+              Pe șantier
+              <span className="text-xs text-text-muted">proiectele oferite pe telefon la șantier</span>
+            </label>
+          )}
+          {internalOnly && (
+            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={internalOnly.value}
+                onChange={(event) => internalOnly.onChange(event.target.checked)}
+                className="size-4 rounded border-border accent-accent"
+              />
+              Interne
+              <span className="text-xs text-text-muted">proiectele pentru lucru fără proiect</span>
+            </label>
+          )}
+        </div>
       )}
     </div>
   );

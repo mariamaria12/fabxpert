@@ -284,7 +284,7 @@ function ProjectDetailsRow({
               <Field icon={<TablerIcon name="ti-eye" />} label="Vizibil pentru">
                 <ProjectVisibleForCell
                   roles={project.visibleForRoles}
-                  readyForExecution={project.readyForExecution}
+                  readyForExecution={project.readyForExecution || project.isOnSite}
                 />
               </Field>
               <Field icon={<AssemblyIcon />} label="Ansamble">

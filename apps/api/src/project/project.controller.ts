@@ -183,6 +183,17 @@ export class ProjectController {
       }
     }
 
+    let onSite: boolean | undefined;
+    if (query.onSite !== undefined && query.onSite !== '') {
+      if (query.onSite === 'true' || query.onSite === '1') {
+        onSite = true;
+      } else if (query.onSite === 'false' || query.onSite === '0') {
+        onSite = false;
+      } else {
+        throw new BadRequestException('Invalid onSite');
+      }
+    }
+
     let internal: InternalProjectsFilter | undefined;
     if (query.internal !== undefined && query.internal !== '') {
       if (query.internal !== 'only' && query.internal !== 'include') {
@@ -202,6 +213,7 @@ export class ProjectController {
       visibleFor,
       readyForExecution,
       internal,
+      onSite,
     );
   }
 

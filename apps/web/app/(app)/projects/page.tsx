@@ -142,6 +142,7 @@ export default function ProjectsPage() {
   );
   // Internal projects are not jobs: the list shows them only on request.
   const [internalOnly, setInternalOnly] = useState(false);
+  const [onSiteOnly, setOnSiteOnly] = useState(false);
   const [view, setView] = useViewPreference('projects-list', TABLE_DETAILS_VIEW_IDS, 'table');
   const isMobile = useIsMobile();
   // Phones show the toggle next to "Proiect nou", so the filter bar is controlled here.
@@ -202,6 +203,7 @@ export default function ProjectsPage() {
     visibilityFilters,
     readyForExecution,
     internalOnly,
+    onSiteOnly,
   ]);
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
@@ -396,6 +398,20 @@ export default function ProjectsPage() {
           ),
       },
       {
+        key: 'isOnSite',
+        header: 'Șantier',
+        width: '80px',
+        className: 'text-center',
+        render: (row) =>
+          row.isOnSite ? (
+            <span className="inline-flex justify-center text-success" aria-label="Pe șantier">
+              <i className="ti ti-check text-base" aria-hidden="true" />
+            </span>
+          ) : (
+            nullableCell(null)
+          ),
+      },
+      {
         key: 'assemblyCount',
         header: 'Ansamble',
         width: '110px',
@@ -417,7 +433,7 @@ export default function ProjectsPage() {
         render: (row) => (
           <ProjectVisibleForCell
             roles={row.visibleForRoles}
-            readyForExecution={row.readyForExecution}
+            readyForExecution={row.readyForExecution || row.isOnSite}
           />
         ),
       },
@@ -456,6 +472,7 @@ export default function ProjectsPage() {
             : undefined,
         readyForExecution: readyForExecution ?? undefined,
         internal: internalOnly ? 'only' : undefined,
+        onSite: onSiteOnly ? true : undefined,
         sortBy,
         sortOrder,
       });
@@ -487,6 +504,7 @@ export default function ProjectsPage() {
     visibilityFilters,
     readyForExecution,
     internalOnly,
+    onSiteOnly,
     sortBy,
     sortOrder,
   ]);
@@ -534,8 +552,9 @@ export default function ProjectsPage() {
   }
 
   function handleSaved(updated?: ProjectDto) {
-    // A project whose "intern" tick no longer matches the list leaves it.
-    if (updated && updated.isInternal === internalOnly) {
+    // A project whose "intern" tick no longer matches the list leaves it, and so
+    // does one taken off the site while the list shows only those on it.
+    if (updated && updated.isInternal === internalOnly && (!onSiteOnly || updated.isOnSite)) {
       setProjects((current) => replaceById(current, updated));
       return;
     }
@@ -548,7 +567,8 @@ export default function ProjectsPage() {
     statusFilters.length > 0 ||
     visibilityFilters.length > 0 ||
     readyForExecution !== null ||
-    internalOnly;
+    internalOnly ||
+    onSiteOnly;
   const showEmptyState = !loading && !error && total === 0 && !hasActiveSearch && !hasActiveFilters;
   const showNoSearchResults =
     !loading && !error && total === 0 && (hasActiveSearch || hasActiveFilters);
@@ -605,6 +625,7 @@ export default function ProjectsPage() {
           readyForExecution={readyForExecution}
           onReadyForExecutionChange={setReadyForExecution}
           internalOnly={{ value: internalOnly, onChange: setInternalOnly }}
+          onSiteOnly={{ value: onSiteOnly, onChange: setOnSiteOnly }}
           search={{
             value: searchInput,
             onChange: setSearchInput,

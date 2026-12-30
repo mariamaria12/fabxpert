@@ -702,11 +702,21 @@ export {
 export type { ProjectComplexityLevel } from './projectComplexity';
 export { normalizeProfileKey, toProfileKey } from './steelProfile';
 export {
+  OTHER_SITE_LABEL,
   WORK_PLACES,
   WORK_PLACE_LABELS,
   availableWorkPlaces,
   isActivityShownAt,
+  isProjectOfferedAt,
 } from './workPlace';
+export {
+  ACTIVITY_HOURS_KINDS,
+  ACTIVITY_HOURS_KIND_LABELS,
+  isTransitHoursKind,
+} from './activityHoursKind';
+export type { ActivityHoursKind } from './activityHoursKind';
+export { splitTransitDay } from './transitHours';
+export type { TransitDay, TransitDaySplit } from './transitHours';
 export type { WorkPlace } from './workPlace';
 export { parseTsvRows } from './tsv';
 export type { TimesheetAssemblyDto, TimesheetAssemblyInput } from './dto/timesheet.dto';

@@ -1,6 +1,6 @@
 # FabXpert — contextul complet al aplicației
 
-> Document de context pentru beneficiar. Scopul lui: încărcat într-un asistent AI (Claude), îi dă acestuia tot ce trebuie să știe despre FabXpert, ca să te ajute să formulezi cereri de funcționalități clare și realiste către echipa de dezvoltare. Reflectă starea aplicației la **29 decembrie 2026** și înlocuiește versiunea din 4 noiembrie 2026.
+> Document de context pentru beneficiar. Scopul lui: încărcat într-un asistent AI (Claude), îi dă acestuia tot ce trebuie să știe despre FabXpert, ca să te ajute să formulezi cereri de funcționalități clare și realiste către echipa de dezvoltare. Reflectă starea aplicației la **30 decembrie 2026** și înlocuiește versiunea din 4 noiembrie 2026.
 
 ---
 
@@ -13,6 +13,7 @@
 - **Coloana „Ore logate”** în listele de proiecte (5.2, 5.3).
 - **Fixare pe Panou și defalcare pe activități direct din pagina Proiecte** (5.3).
 - **Lucru fără proiect**: orele care nu țin de nicio lucrare se pontează pe un **proiect intern**; pe telefon, întrebarea **„Unde lucrezi?”** (În hală / Pe șantier / Fără proiect) alege ce activități apar (4.1, 5.3, 5.9, 6.5).
+- **Lucru pe șantier**: bifa **„Pe șantier”** pe proiect alege ce proiecte apar pe telefon la „Pe șantier”; **„Alt șantier”** acoperă un șantier care nu e în listă; activitățile au un **fel al orelor** (lucru / tranzit pasager / tranzit șofer) (4.1, 5.3, 5.9, 6.5).
 
 **Reguli schimbate**
 - **Orele de weekend se aprobă odată cu luna**, începând cu octombrie 2026; cine are doar ore de weekend apare și el la „Aprobări” (5.4, 6.6).
@@ -88,6 +89,9 @@ Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări,
 | **Gata de execuție** | Proiectul e vizibil muncitorilor în aplicația mobilă. Se setează automat când proiectul e fixat și „În producție”, dar poate fi bifat/debifat manual. |
 | **Proiect intern** | Proiect care ține orele fără lucrare (transport, curățenie, reparații). Apare tuturor angajaților la „Fără proiect”, nu apare în lista de proiecte, pe cardurile din Panou sau în rapoartele pe proiect; orele se numără normal la pontaj, normă și ore suplimentare. |
 | **Unde apare** | Setare pe activitate: la ce răspuns din „Unde lucrezi?” e oferită pe telefon (în hală, pe șantier, fără proiect; una sau mai multe). |
+| **Pe șantier** (pe proiect) | Bifă pusă de mână pe proiect: apare pe telefon în lista de la „Pe șantier”. Nu depinde de status, de fixare sau de „Gata de execuție”; un proiect poate fi în hală și pe șantier în același timp. |
+| **Alt șantier** | Intrare în lista de la „Pe șantier” pentru un șantier care nu e proiect în listă (neadăugat încă, lucrare veche, vizită). Orele merg pe proiectul intern, cu activitatea de șantier aleasă. |
+| **Felul orelor** | Setare pe activitate: lucru, tranzit pasager sau tranzit șofer. Tranzitul e drumul spre și de la șantier. Aplicația ține doar felul și orele; nu afișează și nu calculează sume sau procente de plată. |
 | **Vizibil pentru** | Ce funcții văd proiectul în mobil: „Toți” sau anumite roluri. |
 | **Normă zilnică** | Ziua contractuală a persoanei (implicit 9h). Ce e peste normă e timp suplimentar. |
 | **Sold ore suplimentare** | Ore acumulate peste normă minus ore folosite și plătite. |
@@ -144,7 +148,8 @@ Nu are meniu cu taburi. Este un **flux liniar** („wizard”) plus câteva ecra
    - Deasupra: notificările nedeschise și bannerul de sondaj, dacă există.
    - **„Unde lucrezi?”**: selector cu „În hală”, „Pe șantier”, „Fără proiect”. Apar doar locurile pentru care există activități setate (și, pentru „Fără proiect”, un proiect intern); dacă e doar „În hală”, selectorul nu se vede deloc. Telefonul ține minte ultima alegere.
    - „Fără proiect” sare peste alegerea proiectului: pe același ecran apare lista de activități, apoi direct timpul. Orele merg pe proiectul intern.
-   - Lista proiectelor disponibile, carduri colorate în culoarea proiectului: cod, badge finisaj, denumire lucrare, client, buton (i) pentru notițele proiectului.
+   - „Pe șantier” arată proiectele cu bifa „Pe șantier”, iar sub ele intrarea **„Alt șantier”** (când există un proiect intern), pentru un șantier care nu e în listă. La „Alt șantier”, câmpul de observații întreabă „Unde ai fost?”; rămâne opțional.
+   - Lista proiectelor disponibile, carduri colorate în culoarea proiectului: cod, badge finisaj, denumire lucrare, client, buton (i) pentru notițele proiectului. „În hală” arată proiectele gata de execuție.
    - Lista se actualizează **live** când adminul fixează/defixează un proiect sau îi schimbă statusul.
 3. **Pasul 2 — Alege activitatea**: listă cu bulină colorată, doar activitățile setate pentru locul ales; activitățile cu ansamble pe acest proiect au chip „ansamble”. „Pe șantier” și „Fără proiect” nu au pas de ansamble.
 4. **Pasul 3 — Ansamble** (doar pentru activități cu ansamble și proiecte cu listă; altfel se sare direct la timp)
@@ -234,14 +239,14 @@ Sub metrice: bannerul sondajului în curs și widgeturile „Task-urile mele” 
 
 ### 5.3 Proiecte
 
-Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, Greutate, Complexitate, Sudură, Ore estimate, Ore logate, Client, Început, Termen, Status, Ansamble, Task-uri, Vizibil pentru, Gata exec. Coloanele se pot ascunde, reordona, redimensiona (preferință per utilizator).
+Lista completă, cu aceleași filtre și coloane: Cod, Nume, Finisaj, Progres, Greutate, Complexitate, Sudură, Ore estimate, Ore logate, Client, Început, Termen, Status, Ansamble, Task-uri, Vizibil pentru, Gata exec. Pagina Proiecte are în plus coloana „Șantier” și filtrul „Pe șantier”. Coloanele se pot ascunde, reordona, redimensiona (preferință per utilizator).
 
 - Căutarea acoperă numele, denumirea lucrării, codul și clientul, fără să țină cont de diacritice („inchideri” găsește „Închideri”).
 - Proiectele nefinalizate se pot fixa pe Panou direct din listă, din coloana cu pin.
 - Fiecare rând se poate desfășura, cu aceeași defalcare pe activități ca pe Panou. De acolo se ajunge la pontajele activității, iar „Înapoi la proiecte” revine la același rând, cu filtrele păstrate.
 - Ordinea implicită: În producție, apoi restul după data de început, apoi cele finalizate, cele mai recente primele.
 
-**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Proiect intern, Notițe, activitățile cu ansamble urmărite pe acest proiect.
+**Formularul de proiect** (panou glisant din dreapta): Cod, Nume, Denumire lucrare, Client, Status, Finisaj (recunoaște RAL), Culoare, Dată începere, Termen, Greutate (t), Complexitate (piese/t), Sudură (m liniari), Ore estimate, Vizibil pentru (roluri), Gata de execuție, Pe șantier, Proiect intern, Notițe, activitățile cu ansamble urmărite pe acest proiect.
 
 **Prepopulare din Excel** (la proiect nou): se lipește un rând copiat din registrul de comenzi. Nume = „Nume folder/fișier”, Denumire lucrare = „Nume intern proiect”, Cod = „Cod proiect” (sau numărul intern, cu avertisment, dacă lipsește), plus client, finisaj, dată de început și termen. Datele care nu se pot citi sunt semnalate și lăsate goale; un rând care nu se potrivește cu registrul e refuzat cu explicație.
 
@@ -333,7 +338,7 @@ Taburi:
   - **Calendar**: titlu, prima și ultima zi (cel mult un an), plus două bife: „Zile de concediu disponibile” și „Zile libere legale”. „Previzualizare” arată ecranul într-o ramă de telefon, cu soldul unui angajat ales, înainte de salvare. În rezultate se vede cine ce zile a cerut și cine nu a răspuns; fiecare interval deschide cererea, care se poate aproba sau respinge pe loc.
   - Pentru ambele, audiența este fixă: toți angajații activi cu cont, fără colaboratorii externi; la publicare fiecare primește notificare.
 - **Utilizatori**: patru liste (Angajați, Externi, Office, Conturi inactive); formular cu e-mail, parolă, rol, persoana legată, **normă zilnică (ore)**, bifele Activ / Office / Prezență automată / Angajat extern / Vede doar proiecte alocate specific; „Impersonează utilizator”.
-- **Roluri** (funcții) și **Activități** (cu culoare, bifa „Ansamble” și „Unde apare”: în hală / pe șantier / fără proiect): liste editabile inline, cu activare/dezactivare.
+- **Roluri** (funcții) și **Activități** (cu culoare, bifa „Ansamble”, „Unde apare”: în hală / pe șantier / fără proiect și „Felul orelor”: lucru / tranzit pasager / tranzit șofer): liste editabile inline, cu activare/dezactivare.
 - **Claude**: datele de conectare, conexiunile active și jurnalul apelurilor (secțiunea 5.10).
 
 **Impersonarea**: o fereastră cu o ramă de telefon care conține o **copie a aplicației mobile**, în care adminul acționează ca angajatul ales. Orice modificare în aplicația mobilă se reflectă și aici. Excepție: sondajele și notificările nu apar în impersonare.
@@ -384,6 +389,9 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 - Angajații nu-și pot edita pontajele pe proiecte devenite ascunse; corecturile trec prin admin.
 - **Proiectul intern** e excepția: e disponibil tuturor angajaților, indiferent de „Gata de execuție” și de funcții, inclusiv conturilor cu „Vede doar proiecte alocate specific”, dar numai prin „Fără proiect”. Nu poate fi fixat pe Panou și nu intră în „Proiecte active”, în rapoartele de productivitate, în normative sau în calibrarea progresului; orele lui se văd în Rapoarte → „Fără proiect”. În pagina Proiecte se ajunge la el cu filtrul „Interne”.
 - „Unde apare” restrânge doar lista de pe telefon (și din impersonare). În web, adminul vede toate activitățile pe orice proiect.
+- **„Pe șantier” pe proiect** se pune și se scoate doar de mână; fixarea, defixarea și schimbarea statusului nu o ating, deci un proiect finalizat poate rămâne pe șantier cât durează montajul. Funcțiile din „Vizibil pentru” se aplică la fel ca în hală. Proiectele bifate au semnul „Pe șantier” pe cardul din Panou, o coloană „Șantier” și un filtru în pagina Proiecte.
+- **„Alt șantier”** pune orele pe proiectul intern; apar în Rapoarte → „Fără proiect”, pe rândul activității lor. Adminul le poate muta ulterior pe proiectul corect din Pontaje, schimbând proiectul pe fiecare pontaj.
+- **Felul orelor** se citește de pe activitate, nu din numele ei, deci activitățile pot fi redenumite și pot exista mai multe de același fel. Aplicația pornește cu trei activități de șantier: „Șantier” (lucru), „Șofer în tranzit” și „Pasager în tranzit”. Deocamdată felul doar se salvează: în soldul de ore, tranzitul se numără încă la fel ca lucrul; numărarea lui separată nu e făcută.
 
 ### 6.6 Ore suplimentare
 - **Norma = ore pontate.** Pe o zi lucrătoare, tot ce e peste norma persoanei e plus, tot ce e sub e minus. O zi fără niciun pontaj nu e datorie (pur și simplu nu se numără). Ziua de azi nu poate crea datorie până nu se termină.

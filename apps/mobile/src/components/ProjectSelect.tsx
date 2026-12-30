@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FinisajBadge } from './FinisajBadge';
 import { NotesText } from './NotesText';
+import { OTHER_SITE_LABEL, isProjectOfferedAt } from '@fabxpert/shared';
 import type { ActivityDto, MeResponse, ProjectOptionDto, WorkPlace } from '@fabxpert/shared';
 import { ActivitySelect } from './ActivitySelect';
 import { WorkPlaceSelect } from './WorkPlaceSelect';
@@ -22,6 +23,11 @@ interface ProjectSelectProps {
   onChoose: (project: ProjectOptionDto) => void;
   /** "Fără proiect": the activity is picked right here, with no project step. */
   onChooseActivityWithoutProject: (activity: ActivityDto) => void;
+  /**
+   * "Alt șantier": a site that is no project in the list. Left out when there
+   * is no internal project for its hours to go on.
+   */
+  onChooseOtherSite?: () => void;
   onOpenMyTimesheets: () => void;
 }
 
@@ -126,6 +132,7 @@ export function ProjectSelect({
   onPlaceChange,
   onChoose,
   onChooseActivityWithoutProject,
+  onChooseOtherSite,
   onOpenMyTimesheets,
 }: ProjectSelectProps) {
   const {
@@ -139,8 +146,10 @@ export function ProjectSelect({
     refreshMyTimesheetsPage1,
   } = useMobileLookupCache();
 
-  // Internal projects are reached through "Fără proiect", never picked from the list.
-  const projects = availableProjects.filter((project) => !project.isInternal);
+  // Each place has its own projects: the workshop the ones ready for execution,
+  // the site the ones marked as being mounted. Internal projects are in neither.
+  const projects = availableProjects.filter((project) => isProjectOfferedAt(project, place));
+  const showOtherSite = place === 'site' && onChooseOtherSite !== undefined;
 
   // One notes panel open at a time keeps the list quiet.
   const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
@@ -155,8 +164,9 @@ export function ProjectSelect({
 
   const showProjectList = !projectsError && projects.length > 0;
   const showProjectError = !isFetchingProjects && Boolean(projectsError);
+  // With "Alt șantier" on offer the list is never empty.
   const showEmptyProjects =
-    !isFetchingProjects && !projectsError && projects.length === 0;
+    !isFetchingProjects && !projectsError && projects.length === 0 && !showOtherSite;
 
   return (
     <div className="flow-content">
@@ -234,7 +244,9 @@ export function ProjectSelect({
       )}
 
       {showEmptyProjects && (
-        <p className="flow-status">Nu există proiecte disponibile.</p>
+        <p className="flow-status">
+          {place === 'site' ? 'Nu există proiecte pe șantier.' : 'Nu există proiecte disponibile.'}
+        </p>
       )}
 
       {showProjectList && (
@@ -308,6 +320,15 @@ export function ProjectSelect({
             );
           })}
         </ul>
+      )}
+
+      {showOtherSite && !showProjectsSkeleton && !showProjectError && (
+        <button type="button" className="other-site-option" onClick={onChooseOtherSite}>
+          <span className="other-site-option-title">{OTHER_SITE_LABEL}</span>
+          <span className="other-site-option-hint">
+            Șantierul nu e în listă: proiect neadăugat încă sau o lucrare mai veche.
+          </span>
+        </button>
       )}
       </>
       )}

@@ -42,6 +42,8 @@ export interface ListProjectsParams {
   visibleFor?: Array<'everyone' | string>;
   /** When set, filter by `readyForExecution` flag. */
   readyForExecution?: boolean;
+  /** When set, filter by the "Pe șantier" flag. */
+  onSite?: boolean;
   sortBy?: ProjectListSortBy;
   sortOrder?: SortOrder;
   /** Omit role visibility join — faster for read-only lists (Panou, lookups). */
@@ -82,6 +84,9 @@ export function listProjects(params: ListProjectsParams = {}) {
   }
   if (params.sortOrder) {
     searchParams.set('sortOrder', params.sortOrder);
+  }
+  if (params.onSite !== undefined) {
+    searchParams.set('onSite', params.onSite ? 'true' : 'false');
   }
   if (params.compact) {
     searchParams.set('compact', 'true');

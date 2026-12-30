@@ -666,6 +666,46 @@ body {
   outline-offset: 2px;
 }
 
+/* "Alt șantier": a dashed row under the site's projects, so it reads as the
+   way out of the list rather than one more project in it. */
+.other-site-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-height: 66px;
+  margin-top: 12px;
+  padding: 13px 18px;
+  border: 1px dashed var(--color-border);
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* With no project on site it is the first row, spaced like the list would be. */
+.flow-heading-row + .other-site-option {
+  margin-top: 20px;
+}
+
+.other-site-option-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.other-site-option-hint {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.other-site-option:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .flow-step-label {
   font-size: 11px;
   letter-spacing: 0.14em;

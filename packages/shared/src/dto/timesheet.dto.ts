@@ -246,6 +246,8 @@ export type PinnedProjectSummaryRow = {
   indexPanou: number | null;
   panouColumn: number | null;
   readyForExecution: boolean;
+  /** Offered under "Pe șantier" in the mobile app. */
+  isOnSite: boolean;
   company: { id: string; name: string };
   visibleForRoles: ProjectVisibleRoleDto[];
   /** Lines on the project's assembly list; 0 when none was imported. */

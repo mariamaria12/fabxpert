@@ -30,6 +30,8 @@ interface InlineFormValues {
   flag: boolean;
   /** Ids ticked in the optional choice group; empty for lookups without one. */
   choices: string[];
+  /** The option picked in the optional kind; empty for lookups without one. */
+  kind: string;
 }
 
 const EMPTY_FORM: InlineFormValues = {
@@ -38,6 +40,7 @@ const EMPTY_FORM: InlineFormValues = {
   color: null,
   flag: false,
   choices: [],
+  kind: '',
 };
 
 /**
@@ -72,6 +75,28 @@ export interface LookupManagerChoiceGroup<TItem> {
   read: (item: TItem) => string[];
   /** Short text on the row, or null to show nothing. */
   summary?: (item: TItem) => string | null;
+}
+
+/**
+ * One option out of a few — "Felul orelor" on activities. Rows show a badge
+ * where the caller returns one.
+ */
+export interface LookupManagerKind<TItem> {
+  /** Heading above the options. */
+  label: string;
+  /** One line under the heading saying what the option decides. */
+  hint?: string;
+  options: readonly { id: string; label: string }[];
+  /** Picked on a new item. */
+  defaultId: string;
+  read: (item: TItem) => string;
+  /** Badge on the row: a short label, with the full one as its tooltip. Null shows nothing. */
+  badge?: (item: TItem) => { label: string; title: string } | null;
+  /**
+   * What else the form should be set to when an option is picked — a
+   * suggestion the admin can still change before saving.
+   */
+  suggestOnPick?: (id: string) => { flag?: boolean; choices?: string[] } | null;
 }
 
 export interface LookupManagerCopy {
@@ -117,6 +142,8 @@ export interface LookupManagerProps<TItem extends LookupItem, TCreate, TUpdate> 
   flag?: LookupManagerFlag<TItem>;
   /** Omit for lookups with no option group. */
   choiceGroup?: LookupManagerChoiceGroup<TItem>;
+  /** Omit for lookups with no kind. */
+  kind?: LookupManagerKind<TItem>;
 }
 
 const inputClassName =
@@ -194,6 +221,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
   getDotColor,
   flag,
   choiceGroup,
+  kind,
 }: LookupManagerProps<TItem, TCreate, TUpdate>) {
   const { showToast } = useToast();
   const businessAutofill = useBusinessAutofillProps();
@@ -257,7 +285,11 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     setConfirmDeleteId(null);
     setEditorMode('create');
     setEditingId(null);
-    setFormValues({ ...EMPTY_FORM, choices: choiceGroup ? [...choiceGroup.defaults] : [] });
+    setFormValues({
+      ...EMPTY_FORM,
+      choices: choiceGroup ? [...choiceGroup.defaults] : [],
+      kind: kind ? kind.defaultId : '',
+    });
     setFormError(null);
     setColorDraftInvalid(false);
   }
@@ -272,6 +304,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
       color: getItemColor(item),
       flag: flag ? flag.read(item) : false,
       choices: choiceGroup ? choiceGroup.read(item) : [],
+      kind: kind ? kind.read(item) : '',
     });
     setFormError(null);
     setColorDraftInvalid(false);
@@ -397,6 +430,37 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
           {copy.activeLabel}
         </label>
 
+        {kind && (
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="text-sm text-text-secondary">{kind.label}</legend>
+            {kind.hint && <p className="text-xs text-text-muted">{kind.hint}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
+              {kind.options.map((option) => (
+                <label
+                  key={option.id}
+                  className="inline-flex items-center gap-2 text-sm text-text-secondary"
+                >
+                  <input
+                    type="radio"
+                    name={`lookup-kind-${editingId ?? 'new'}`}
+                    checked={formValues.kind === option.id}
+                    disabled={isSubmitting}
+                    onChange={() =>
+                      setFormValues((current) => ({
+                        ...current,
+                        ...(kind.suggestOnPick?.(option.id) ?? {}),
+                        kind: option.id,
+                      }))
+                    }
+                    className="size-4 border-border accent-accent"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {flag && (
           <div className="flex flex-col gap-1">
             <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
@@ -479,6 +543,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     const stableIndex = stableIndexById.get(item.id) ?? 0;
     const dotColor = getDotColor?.(item, stableIndex) ?? null;
     const choiceSummary = choiceGroup?.summary?.(item) ?? null;
+    const kindBadge = kind?.badge?.(item) ?? null;
 
     if (isEditingThis) {
       return (
@@ -538,6 +603,16 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
           // Gives way before the name does: the name is what the row is for.
           <span className="min-w-0 shrink-[10] truncate text-[11px] text-text-muted">
             {choiceSummary}
+          </span>
+        )}
+
+        {kindBadge && (
+          <span
+            title={kindBadge.title}
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary"
+          >
+            <i className="ti ti-route text-[12px]" aria-hidden="true" />
+            {kindBadge.label}
           </span>
         )}
 

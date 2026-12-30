@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { formatDurationMinutes } from '@/app/(app)/timesheets/timesheetFormat';
 import { AssemblyIcon } from '@/components/AssemblyIcon';
 import { FinisajBadge } from '@/components/FinisajBadge';
+import { OnSiteBadge } from '@/components/OnSiteBadge';
 import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { ProjectTasksLink } from '@/components/ProjectTasksLink';
 import { formatProjectWeight } from '@/utils/projectWeight';
@@ -238,11 +239,13 @@ export function PinnedProjectDetails({
                 <span className="sr-only">Vizibil pentru</span>
                 <span aria-hidden="true">&nbsp;</span>
               </div>
-              <div className="panou-detail-value mt-0.5 flex h-6 min-w-0 items-center">
+              <div className="panou-detail-value mt-0.5 flex h-6 min-w-0 items-center gap-1.5">
                 <ProjectVisibleForCompact
                   roles={project.visibleForRoles}
-                  readyForExecution={project.readyForExecution}
+                  // On site, the project is on the phones whatever the workshop tick says.
+                  readyForExecution={project.readyForExecution || project.isOnSite}
                 />
+                {project.isOnSite ? <OnSiteBadge /> : null}
               </div>
             </div>
           </div>

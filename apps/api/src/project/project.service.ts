@@ -219,6 +219,7 @@ function toProjectDto(
     dueDate: project.dueDate?.toISOString() ?? null,
     readyForExecution: project.readyForExecution,
     isInternal: project.isInternal,
+    isOnSite: project.isOnSite,
     isPinned: project.isPinned,
     indexPanou: project.indexPanou,
     panouColumn: project.panouColumn,
@@ -358,6 +359,7 @@ export class ProjectService {
     visibleFor?: VisibleForFilter,
     readyForExecution?: boolean,
     internal?: InternalProjectsFilter,
+    onSite?: boolean,
   ): Promise<PaginatedResponse<ProjectDto>> {
     const { page, pageSize } = pagination;
     const where: Prisma.ProjectWhereInput = { ...notDeleted() };
@@ -372,6 +374,10 @@ export class ProjectService {
 
     if (readyForExecution !== undefined) {
       where.readyForExecution = readyForExecution;
+    }
+
+    if (onSite !== undefined) {
+      where.isOnSite = onSite;
     }
 
     if (search) {
@@ -496,6 +502,8 @@ export class ProjectService {
         code: string;
         color: string | null;
         isInternal: boolean;
+        readyForExecution: boolean;
+        isOnSite: boolean;
         companyName: string;
         untrackedActivityIds: string[];
       }>
@@ -509,6 +517,8 @@ export class ProjectService {
         p.code,
         p.color,
         p."isInternal",
+        p."readyForExecution",
+        p."isOnSite",
         c.name AS "companyName",
         ARRAY(
           SELECT pua."activityId" FROM project_untracked_activities pua
@@ -517,9 +527,14 @@ export class ProjectService {
       FROM projects p
       INNER JOIN companies c ON c.id = p."companyId"
       WHERE p."deletedAt" IS NULL
-        -- Work outside any job is open to everyone, whatever the flag and the roles
-        -- say, accounts limited to their assigned projects included.
-        AND (p."isInternal" OR (p."readyForExecution" = TRUE AND ${visibilitySql}))
+        -- Work outside any job is open to everyone, whatever the flags and the roles
+        -- say, accounts limited to their assigned projects included. A job is
+        -- listed while it is in the workshop or on site; the app shows each
+        -- under its own place.
+        AND (
+          p."isInternal"
+          OR ((p."readyForExecution" = TRUE OR p."isOnSite" = TRUE) AND ${visibilitySql})
+        )
       -- Same order the panou shows pinned projects in (row-major across its two
       -- columns), so the mobile list matches; everything else follows by name.
       -- The row is the card's place in its column, not the raw index: an unpin
@@ -552,6 +567,8 @@ export class ProjectService {
       code: row.code,
       color: row.color,
       isInternal: row.isInternal,
+      readyForExecution: row.readyForExecution,
+      isOnSite: row.isOnSite,
       company: { name: row.companyName },
       untrackedActivityIds: row.untrackedActivityIds,
     }));
@@ -594,7 +611,7 @@ export class ProjectService {
         },
         include: projectInclude,
       });
-      if (project.readyForExecution || project.isInternal) {
+      if (project.readyForExecution || project.isOnSite || project.isInternal) {
         this.availabilityEvents.emitChanged();
       }
       if (isProjectCompletedStatus(project.status)) {
@@ -730,12 +747,13 @@ export class ProjectService {
 
       if (
         existing.readyForExecution !== project.readyForExecution ||
+        existing.isOnSite !== project.isOnSite ||
         existing.isInternal !== project.isInternal
       ) {
         this.availabilityEvents.emitChanged();
       } else if (
         (rolesChanged || untrackedChanged) &&
-        (existing.readyForExecution || project.readyForExecution)
+        (existing.readyForExecution || project.readyForExecution || project.isOnSite)
       ) {
         // Phones keep the project list in memory; this tells them to refetch,
         // so the assembly step follows the new set right away.
@@ -807,7 +825,7 @@ export class ProjectService {
       where: { id },
       data: { deletedAt: new Date() },
     });
-    if (existing.readyForExecution || existing.isInternal) {
+    if (existing.readyForExecution || existing.isOnSite || existing.isInternal) {
       this.availabilityEvents.emitChanged();
     }
     if (isProjectCompletedStatus(existing.status)) {

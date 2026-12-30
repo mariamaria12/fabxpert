@@ -1,4 +1,5 @@
 import {
+  OTHER_SITE_LABEL,
   WORK_PLACE_LABELS,
   activityTracksAssembliesOnProject,
   assemblyRemainingForActivity,
@@ -101,6 +102,14 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     lastQuantities.current.clear();
     timeEntryDraft.current = null;
     setStep('timeEntry');
+  }
+
+  /** "Alt șantier": the project step is answered with the internal project. */
+  function handleOtherSiteChosen() {
+    if (!internalProject) {
+      return;
+    }
+    handleProjectChosen(internalProject);
   }
 
   function handleProjectChosen(project: ProjectOptionDto) {
@@ -288,6 +297,9 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
     step === 'timeEntry' ||
     step === 'editTimesheet';
 
+  /** On site, at a place that is no project in the list. */
+  const isOtherSite = workPlace === 'site' && selectedProject?.isInternal === true;
+
   const editProject =
     step === 'editTimesheet' && editingTimesheet ? editingTimesheet.project : null;
 
@@ -360,12 +372,18 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
           projectCode={
             workPlace === 'noProject'
               ? WORK_PLACE_LABELS.noProject
-              : workPlace === 'site'
-                ? `${selectedProject.code} · ${WORK_PLACE_LABELS.site}`
-                : selectedProject.code
+              : isOtherSite
+                ? OTHER_SITE_LABEL
+                : workPlace === 'site'
+                  ? `${selectedProject.code} · ${WORK_PLACE_LABELS.site}`
+                  : selectedProject.code
           }
           companyName={
-            workPlace === 'noProject' ? selectedProject.name : selectedProject.company.name
+            workPlace === 'noProject'
+              ? selectedProject.name
+              : isOtherSite
+                ? WORK_PLACE_LABELS.site
+                : selectedProject.company.name
           }
           projectColor={selectedProject.color}
           activityName={flowActivityLabel}
@@ -383,6 +401,7 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
             onPlaceChange={handleWorkPlaceChange}
             onChoose={handleProjectChosen}
             onChooseActivityWithoutProject={handleActivityChosenWithoutProject}
+            onChooseOtherSite={internalProject ? handleOtherSiteChosen : undefined}
             onOpenMyTimesheets={handleOpenMyTimesheets}
           />
         ) : null}
@@ -427,6 +446,9 @@ export function TimesheetFlow({ user, onLogout }: TimesheetFlowProps) {
             project={selectedProject}
             activity={selectedActivity}
             assemblies={assemblySelection}
+            // Nothing else says which site it was, and the admin needs it to
+            // move the hours to the right project later.
+            notesPlaceholder={isOtherSite ? 'Unde ai fost?' : undefined}
             draft={timeEntryDraft.current}
             onDraftChange={handleTimeEntryDraftChange}
             onEditAssemblies={() => setStep('assemblyQuantities')}

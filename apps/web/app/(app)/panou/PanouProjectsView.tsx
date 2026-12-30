@@ -285,7 +285,7 @@ function useProjectTableColumns(options?: {
         render: (row) => (
           <ProjectVisibleForCell
             roles={row.visibleForRoles}
-            readyForExecution={row.readyForExecution}
+            readyForExecution={row.readyForExecution || row.isOnSite}
           />
         ),
       },

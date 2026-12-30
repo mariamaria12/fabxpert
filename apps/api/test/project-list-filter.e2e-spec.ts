@@ -38,9 +38,13 @@ describe('Project list statusGroup filter (e2e)', () => {
       .set(authHeader(adminCookie))
       .expect(200);
 
-    expect(inProgress.body.meta.total).toBe(2);
+    expect(inProgress.body.meta.total).toBe(3);
     expect(inProgress.body.data.map((project: { id: string }) => project.id).sort()).toEqual(
-      [FIXTURES.projects.roleRestricted.id, FIXTURES.projects.notReady.id].sort(),
+      [
+        FIXTURES.projects.roleRestricted.id,
+        FIXTURES.projects.roleRestrictedOther.id,
+        FIXTURES.projects.notReady.id,
+      ].sort(),
     );
 
     const completed = await request(app.getHttpServer())
@@ -59,7 +63,7 @@ describe('Project list statusGroup filter (e2e)', () => {
       .set(authHeader(adminCookie))
       .expect(200);
 
-    expect(all.body.meta.total).toBe(3);
+    expect(all.body.meta.total).toBe(4);
   });
 
   it('rejects invalid statusGroup', async () => {

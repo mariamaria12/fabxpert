@@ -8,6 +8,7 @@ import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { AssemblyListScreen } from '@/app/(app)/projects/AssemblyListScreen';
 import { FinisajBadge } from '@/components/FinisajBadge';
+import { OnSiteBadge } from '@/components/OnSiteBadge';
 import { ActivityBreakdownRows } from './ActivityBreakdownRows';
 import type { PanouReturnPoint } from './panouReturnPoint';
 import { allTimePeriod } from '@/utils/timesheetListNavigation';
@@ -152,9 +153,10 @@ export function PinnedProjectCard({
             <span className="sr-only">Vizibil pentru:</span>
             <ProjectVisibleForChipSummary
               roles={project.visibleForRoles}
-              readyForExecution={project.readyForExecution}
+              readyForExecution={project.readyForExecution || project.isOnSite}
             />
           </span>
+          {project.isOnSite ? <OnSiteBadge /> : null}
         </span>
       }
       infoContentClassName="md:hidden"

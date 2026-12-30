@@ -24,6 +24,7 @@ function toActivityDto(activity: Activity): ActivityDto {
     showInWorkshop: activity.showInWorkshop,
     showOnSite: activity.showOnSite,
     showWithoutProject: activity.showWithoutProject,
+    hoursKind: activity.hoursKind,
     createdAt: activity.createdAt.toISOString(),
     updatedAt: activity.updatedAt.toISOString(),
   };
@@ -79,6 +80,7 @@ export class ActivityService {
             ...(input.showWithoutProject !== undefined
               ? { showWithoutProject: input.showWithoutProject }
               : {}),
+            ...(input.hoursKind !== undefined ? { hoursKind: input.hoursKind } : {}),
           },
         }),
       create: () => this.prisma.activity.create({ data: input }),

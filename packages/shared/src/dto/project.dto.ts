@@ -136,6 +136,8 @@ export const createProjectSchema = z.object({
   isPinned: z.boolean().optional(),
   /** Work outside any job is logged here; see ProjectDto.isInternal. */
   isInternal: z.boolean().optional(),
+  /** Offered under "Pe șantier" in the mobile app; see ProjectDto.isOnSite. */
+  isOnSite: z.boolean().optional(),
   color: hexColorSchema.optional(),
   /** Omitted or [] = visible to all employees. */
   visibleForRoleIds: visibleForRoleIdsSchema.optional(),
@@ -218,6 +220,12 @@ export type ProjectDto = {
    * stays out of the project list, the panou cards and the per-project reports.
    */
   isInternal: boolean;
+  /**
+   * Offered under "Pe șantier" in the mobile app. Set by hand, whatever the
+   * status and `readyForExecution` say: a job can be in the workshop and on
+   * site at once.
+   */
+  isOnSite: boolean;
   isPinned: boolean;
   indexPanou: number | null;
   panouColumn: number | null;
@@ -255,6 +263,10 @@ export type ProjectOptionDto = {
   color: string | null;
   /** Offered under "Fără proiect", never in the project list. */
   isInternal: boolean;
+  /** Offered under "În hală". */
+  readyForExecution: boolean;
+  /** Offered under "Pe șantier". */
+  isOnSite: boolean;
   company: {
     name: string;
   };

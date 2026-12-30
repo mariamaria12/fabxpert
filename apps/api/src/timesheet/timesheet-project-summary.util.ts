@@ -537,6 +537,7 @@ export function shapePinnedProjectsSummary(
         indexPanou: row.projectIndexPanou ?? null,
         panouColumn: row.projectPanouColumn ?? null,
         readyForExecution: false,
+        isOnSite: false,
         company: { id: row.companyId, name: row.companyName },
         visibleForRoles: [],
         assemblyCount: assemblyIndex?.assemblyCountByProject.get(row.projectId) ?? 0,
