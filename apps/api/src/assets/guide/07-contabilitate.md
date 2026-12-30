@@ -19,10 +19,16 @@ Sunt zile lucrătoare fără pontaj și fără concediu aprobat. Înainte de exp
 - **Exportat**: luna a fost descărcată.
 
 ## Cum modific ceva după export?
-Apeși „Redeschide luna”, faci corecturile, reaprobi orele dacă e cazul, apoi „Exportă din nou”.
+Faci corecturile, reaprobi orele dacă e cazul, apoi apeși „Exportă din nou”. „Redeschide luna” nu e obligatoriu: doar scoate marcajul „Exportat” cât lucrezi la corecturi.
+
+## Ce blochează exportul?
+Doar zilele fără pontaj: exportul pornește după ce alegi ceva pentru fiecare. Orele neaprobate nu îl blochează, dar orele suplimentare neaprobate nu intră în document, așa că aprobă-le înainte.
 
 ## Cine nu apare în documentul contabil?
 Colaboratorii externi (au o listă separată pe ecran) și personalul Office. Excepție: persoanele cu „Prezență automată” apar prezente în fiecare zi lucrătoare fără concediu.
+
+## Ce se întâmplă cu un angajat dezactivat?
+Lunile în care a lucrat rămân neschimbate. Din lunile în care nu are nimic (pontaj, concediu, aprobare sau ore de aprobat) dispare.
 
 ## Cum apar categoriile de ore în document?
 Din ianuarie 2027, fiecare categorie are coloanele ei, în tabel și în Excel. O categorie nouă apare automat. „În normă” e inclusă deja în orele normale; „peste normă” nu intră în Total ore.

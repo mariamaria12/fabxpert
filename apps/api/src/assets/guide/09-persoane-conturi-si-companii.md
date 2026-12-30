@@ -3,10 +3,14 @@
 ## Care e diferența dintre persoană și utilizator?
 Persoana e fișa omului: nume, funcție, telefon. Utilizatorul e contul cu care intră în aplicație. Un cont aparține unei singure persoane.
 
+## Care e diferența dintre funcție și rolul contului?
+- **Funcția** (sudor, montator) se definește în Administrare → Roluri și se alege pe persoană. Contează la „Vizibil pentru” de pe proiecte. În filtre apare uneori ca „Rol”.
+- **Rolul contului** se alege pe utilizator: ADMIN intră în Admin, EMPLOYEE în aplicația de telefon.
+
 ## Cum adaug un angajat nou?
 1. 📍 Persoane → „Persoană nouă”: nume, prenume, funcție.
-2. 📍 Administrare → Utilizatori → „Utilizator nou”: e-mail, parolă de cel puțin 8 caractere, rolul de angajat, persoana și norma zilnică.
-3. Îi dai omului adresa aplicației de telefon, e-mailul și parola.
+2. 📍 Administrare → Utilizatori → „Utilizator nou”: e-mail, parolă de cel puțin 8 caractere, rolul EMPLOYEE, persoana și norma zilnică.
+3. Îi dai omului adresa aplicației de telefon (https://fabxpert-mobile.vercel.app), e-mailul și parola.
 
 ## Cine nu are încă un cont?
 📍 Persoane → secțiunea „Persoane fără cont”

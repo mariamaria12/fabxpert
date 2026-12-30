@@ -41,4 +41,4 @@ Cel mai des e activ un filtru. Pe telefon, filtrele stau sub „Afișează filtr
 La butonul „i” de lângă câmpuri și titluri.
 
 ## Se poate recupera ceva șters?
-Ștergerea nu elimină datele din bază, dar în aplicație nu există buton de restaurare. Cere restaurarea echipei FabXpert. Dacă doar nu mai folosești un rol, o activitate sau un cont, fă-l inactiv în loc să îl ștergi.
+Ștergerea nu elimină datele din bază, dar în aplicație nu există buton de restaurare. Restaurarea o poate face doar dezvoltatorul aplicației. Dacă doar nu mai folosești un rol, o activitate sau un cont, fă-l inactiv în loc să îl ștergi.

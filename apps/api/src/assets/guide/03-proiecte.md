@@ -34,7 +34,7 @@ Colaboratorii externi și conturile cu „Vede doar proiecte alocate specific”
 
 ## De ce nu vede un angajat un proiect pe telefon?
 Verifică pe rând:
-1. „Gata de execuție” e bifat (pentru „În hală”) sau „Pe șantier” (pentru „Pe șantier”).
+1. „Gata de execuție” e bifat (pentru „În hală”) sau „Pe șantier” (pentru „Pe șantier”). „Gata de execuție” se poate debifa singur când anulezi fixarea sau schimbi statusul.
 2. „Vizibil pentru” e gol sau include funcția lui.
 3. Dacă e extern sau are „Vede doar proiecte alocate specific”, funcția lui trebuie aleasă explicit.
 4. Omul a ales locul potrivit la „Unde lucrezi?”.
@@ -43,7 +43,7 @@ Verifică pe rând:
 ## Ce este proiectul intern și cum îl creez?
 Ține orele care nu aparțin unei lucrări: curățenie, administrativ, drumuri.
 📍 Proiecte → „Proiect nou” → bifezi **„Proiect intern”**
-Creează unul singur, de exemplu cu numele „Fără proiect” și codul INTERN. Statusul nu contează. Îl văd toți angajații, dar nu apare în lista obișnuită de proiecte, pe cardurile din Panou sau în rapoartele pe proiect.
+Creează unul singur, de exemplu cu numele „Fără proiect” și codul INTERN. Statusul nu contează. Îl văd toți angajații, inclusiv colaboratorii externi, dar nu apare în lista obișnuită de proiecte, pe cardurile din Panou sau în rapoartele pe proiect.
 
 ## Unde găsesc proiectul intern după ce l-am creat?
 📍 Proiecte → filtrul **„Interne”**

@@ -20,14 +20,14 @@ Așa muți și orele pontate la „Alt șantier” pe proiectul real, după ce �
 Merge 9h, 1h30 sau 45m.
 
 ## De ce nu apare o persoană când adaug un pontaj?
-Apar doar persoanele cu un cont activ. Verifică în Administrare → Utilizatori.
+Apar doar persoanele cu un cont activ; cele fără cont sau cu contul dezactivat lipsesc. Verifică în Administrare → Utilizatori.
 
 ## Cum export pontajele în Excel?
 📍 Pontaj → Pontaj → „Export Excel”
 Alegi perioada și, opțional, proiectul, verifici previzualizarea și apeși „Descarcă Excel”. Pentru documentul lunar al contabilității folosește fila Contabilitate.
 
 ## Ce se întâmplă dacă modific un pontaj dintr-o lună aprobată?
-Orele se recalculează, iar persoana reapare la Aprobări cu „De reaprobat”. Dacă luna a fost deja exportată, documentul trimis nu conține modificarea: reaprobă și exportă din nou. Orele pe categorii se schimbă fără să ceară reaprobare, deci evită modificările după export.
+Orele se recalculează, iar persoana reapare la Aprobări cu „De reaprobat”. Dacă luna a fost deja exportată, documentul trimis nu conține modificarea: reaprobă, apoi apasă „Exportă din nou” în Contabilitate. Orele pe categorii se schimbă fără să ceară reaprobare, deci evită modificările după export.
 
 ## Cum văd orele lucrate fără proiect?
 📍 Rapoarte → Fără proiect

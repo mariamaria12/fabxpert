@@ -389,7 +389,7 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 ### 6.5 Vizibilitatea proiectelor pentru muncitori
 - Vizibil în mobil ⇔ „Gata de execuție” **și** vizibil pentru funcția angajatului („Toți” sau rolul lui; conturile cu „Vede doar proiecte alocate specific” ignoră „Toți”).
 - „Gata de execuție” se recalculează automat la fixare/defixare și la schimbarea statusului (fixat + În producție = vizibil), dar bifa manuală rămâne posibilă până la următoarea astfel de schimbare.
-- Angajații nu-și pot edita pontajele pe proiecte devenite ascunse; corecturile trec prin admin.
+- Un angajat își poate corecta durata și observațiile la pontajele cu data de azi și după ce proiectul a devenit ascuns; pentru restul, corecturile trec prin admin.
 - **Proiectul intern** e excepția: e disponibil tuturor angajaților, indiferent de „Gata de execuție” și de funcții, inclusiv conturilor cu „Vede doar proiecte alocate specific”, dar numai prin „Fără proiect”. Nu poate fi fixat pe Panou și nu intră în „Proiecte active”, în rapoartele de productivitate, în normative sau în calibrarea progresului; orele lui se văd în Rapoarte → „Fără proiect”. În pagina Proiecte se ajunge la el cu filtrul „Interne”.
 - „Unde apare” restrânge doar lista de pe telefon (și din impersonare). În web, adminul vede toate activitățile pe orice proiect.
 - **„Pe șantier” pe proiect** se pune și se scoate doar de mână; fixarea, defixarea și schimbarea statusului nu o ating, deci un proiect finalizat poate rămâne pe șantier cât durează montajul. Funcțiile din „Vizibil pentru” se aplică la fel ca în hală. Proiectele bifate au semnul „Pe șantier” pe cardul din Panou, o coloană „Șantier” și un filtru în pagina Proiecte.

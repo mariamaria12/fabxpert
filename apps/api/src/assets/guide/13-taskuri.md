@@ -8,6 +8,9 @@ Scrii subiectul, alegi proiectul și destinatarii, apoi, opțional, termenul și
 📍 Task-uri
 Coloanele sunt „De făcut”, „În lucru” și „Finalizate”. Muți un task trăgându-l sau din meniul „Acțiuni”. „Ale mele” și „Toate” schimbă lista; poți filtra după proiect, responsabil și termen.
 
+## Cum modific sau șterg un task?
+Deschizi task-ul și schimbi direct câmpurile; se salvează singure. „Șterge task-ul” e în josul paginii și cere confirmare.
+
 ## Cum adaug pași sau comentarii la un task?
 Deschizi task-ul. Pașii se adaugă la Checklist, iar mesajele la Comentarii.
 

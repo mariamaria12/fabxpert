@@ -18,7 +18,7 @@ S-au pontat mai multe ore decât justifică lucrul făcut, deci estimarea poate 
 Doar orientativ. Uită-te și la median și la interval: un interval larg înseamnă că proiectele diferă mult. Proiectele finalizate fără greutate nu intră în calcul.
 
 ## Pot avea încredere în orele estimate?
-Sunt doar un termen de comparație la final. Nu intră în calculul progresului.
+Sunt o estimare, bună doar pentru comparație: în Proiecte active cât timp se lucrează și în Productivitate la final. Nu intră în calculul progresului.
 
 ## Cum văd orele unui singur proiect?
 Deschizi fișa proiectului din Panou, Proiecte sau Rapoarte. Pentru lista de pontaje: Pontaj → filtrul Proiect.

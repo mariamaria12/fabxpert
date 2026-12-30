@@ -1,7 +1,7 @@
 # Aplicația de telefon a angajaților
 
 ## Cum se instalează aplicația pe telefon?
-Nu e în App Store sau Google Play. Se deschide adresa ei în browser și se adaugă pe ecranul principal. Pe iPhone: butonul Partajează → „Adaugă pe ecranul principal”. Are nevoie de internet.
+Nu e în App Store sau Google Play. Se deschide https://fabxpert-mobile.vercel.app în browser și se adaugă pe ecranul principal. Pe iPhone: butonul Partajează → „Adaugă pe ecranul principal”. Pe Android, în Chrome: meniul cu trei puncte → „Instalează aplicația” sau „Adaugă pe ecranul de pornire” (numele diferă după telefon). Are nevoie de internet.
 
 ## Cum pontează un angajat?
 1. La „Unde lucrezi?” alege locul: „În hală”, „Pe șantier” sau „Fără proiect”.
@@ -25,7 +25,7 @@ Un ansamblu ales are 0 bucăți. Rândul lui are numărul scris cu roșu: se des
 Pe ecranul de ansamble apasă „Logare timp” și trece direct la ore, fără ansamble.
 
 ## Cum își corectează angajatul un pontaj?
-Apasă pe totalul zilei, de sus, ca să deschidă „Pontajele mele”. Poate schimba durata și observațiile doar la pontajele de azi. Dacă s-au schimbat bucățile, șterge pontajul și îl adaugă din nou. Pentru zilele trecute, corectează un administrator.
+Apasă pe totalul zilei, de sus, ca să deschidă „Pontajele mele”. Poate schimba durata și observațiile doar la pontajele care au data de azi, indiferent când au fost introduse. Un pontaj adăugat azi pentru ieri nu se mai poate modifica din telefon. Dacă s-au schimbat bucățile, șterge pontajul și îl adaugă din nou. Pentru zilele trecute, corectează un administrator.
 
 ## Cum pontează pentru o zi trecută?
 Schimbă câmpul „Data” pe ecranul „Adaugă timp”.

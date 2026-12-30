@@ -145,7 +145,7 @@ export class McpToolsService {
           'întrebare despre funcționalități. Fără argument: cuprinsul, cu întrebările din ' +
           'fiecare capitol. Cu „capitole”: textul lor complet. Răspunde scurt, cu pașii și ' +
           'calea din meniu (📍), folosind numele butoanelor din ghid. Dacă ghidul nu acoperă ' +
-          'întrebarea, spune asta și nu ghici; întrebarea se trimite echipei FabXpert.',
+          'întrebarea, spune asta și nu ghici; utilizatorul poate întreba dezvoltatorul aplicației.',
         input: z.object({
           capitole: z
             .array(z.enum(GUIDE_CHAPTER_IDS))

@@ -17,7 +17,10 @@ Alegi prima și ultima zi, cel mult un an. Poți arăta zilele de concediu dispo
 Vezi cine ce a răspuns și cine nu a răspuns. Angajații nu văd cine ce a ales.
 
 ## Pot modifica un sondaj publicat?
-Poți schimba textele, dar opțiunile rămân fixe, ca să nu se piardă răspunsurile.
+Nu. „Editează” apare doar cât timp sondajul e ciornă. Dacă ai greșit ceva, închizi sau ștergi sondajul și faci altul.
+
+## Cum șterg un sondaj?
+Deschizi sondajul, apeși butonul cu coșul de gunoi („Șterge sondajul”) și confirmi. Cererile de concediu făcute deja dintr-un sondaj „Calendar” rămân în Concedii.
 
 ## Cum închid sau redeschid un sondaj?
 Deschizi sondajul și apeși „Închide sondajul” sau „Redeschide”. Redeschiderea nu trimite o notificare nouă.
