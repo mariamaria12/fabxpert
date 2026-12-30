@@ -1,19 +1,24 @@
 'use client';
 
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { FORM_FIELD_CLASS, FORM_LABEL_CLASS } from './formFieldStyles';
+import { InfoNote } from './InfoNote';
 import {
   getBusinessInputAutofillProps,
   getCredentialInputAutofillProps,
   isCredentialAutoComplete,
 } from './inputAutofill';
 
-export interface TextFieldProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'id'> {
+export interface TextFieldProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'onChange' | 'value' | 'id'
+> {
   id: string;
   label: string;
   value: string;
   error?: string;
+  /** Explanation of the field, in a note beside the label. */
+  info?: ReactNode;
   onChange: (value: string) => void;
   /** Credential autocomplete token. Omit for business fields (autofill suppressed). */
   autoComplete?: InputHTMLAttributes<HTMLInputElement>['autoComplete'];
@@ -24,6 +29,7 @@ export function TextField({
   label,
   value,
   error,
+  info,
   required,
   disabled,
   type = 'text',
@@ -39,10 +45,13 @@ export function TextField({
 
   return (
     <div>
-      <label htmlFor={id} className={FORM_LABEL_CLASS}>
-        {label}
-        {required && <span className="text-danger"> *</span>}
-      </label>
+      <div className="flex items-start gap-1.5">
+        <label htmlFor={id} className={FORM_LABEL_CLASS}>
+          {label}
+          {required && <span className="text-danger"> *</span>}
+        </label>
+        {info && <InfoNote label={label}>{info}</InfoNote>}
+      </div>
       <input
         id={id}
         type={type}

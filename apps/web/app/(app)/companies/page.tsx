@@ -10,10 +10,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CompanyFormPanel } from './CompanyFormPanel';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
+import { SearchField } from '@/components/SearchField';
 import { FiltersToggle } from '@/components/FiltersToggle';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { Pagination } from '@/components/Pagination';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { replaceById } from '@/utils/replaceById';
 
@@ -21,9 +21,6 @@ const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 const DEFAULT_SORT_BY: CompanyListSortBy = 'createdAt';
 const DEFAULT_SORT_ORDER: SortOrder = 'desc';
-
-const searchInputClassName =
-  'w-full max-w-md rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 function nullableCell(value: string | null | undefined) {
   if (!value) {
@@ -81,7 +78,6 @@ type PanelState =
   | { open: true; mode: 'edit'; company: CompanyDto };
 
 export default function CompaniesPage() {
-  const searchAutofill = useSearchAutofillProps();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');
   const isMobile = useIsMobile();
@@ -219,15 +215,12 @@ export default function CompaniesPage() {
       )}
 
       {!showEmptyState && (!isMobile || mobileFiltersOpen) && (
-        <div className="mt-3 sm:mt-4">
-          <input
-            type="search"
+        <div className="mt-3 max-w-md sm:mt-4">
+          <SearchField
+            id="companies-search"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Caută după denumire sau POC..."
-            aria-label="Caută după denumire sau POC"
-            className={searchInputClassName}
-            {...searchAutofill}
+            onChange={setSearchInput}
+            placeholder="Caută după denumire sau POC…"
           />
         </div>
       )}

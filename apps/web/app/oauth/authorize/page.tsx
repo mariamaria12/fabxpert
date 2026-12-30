@@ -23,7 +23,7 @@ const READABLE_DATA = [
   'proiectele și clienții',
   'listele de ansamble și stadiul lor',
   'pontajele, cu notele lor',
-  'activitățile și funcțiile',
+  'activitățile, categoriile de ore și funcțiile',
   'angajații și conturile lor',
   'concediile, cu motivul cererii',
   'orele suplimentare: decontări și corecții',

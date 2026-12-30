@@ -15,6 +15,7 @@ import { LeaveCalendarView } from './LeaveCalendarView';
 import { LeaveFormPanel } from './LeaveFormPanel';
 import { LeaveReviewPanel } from './LeaveReviewPanel';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
+import { ListFilters } from '@/components/ListFilters';
 import { Pagination } from '@/components/Pagination';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import {
@@ -430,27 +431,29 @@ export function LeaveRequestsTab({ onBalancesRefresh, refreshToken = 0 }: LeaveR
         )}
       </div>
 
-      <div className="mt-4 grid max-w-3xl gap-3 sm:grid-cols-2">
-        <SearchableSelect
-          id="leave-type-filter"
-          label="Tip"
-          placeholder="Toate tipurile"
-          emptyMessage="Niciun tip găsit."
-          value={typeFilter}
-          options={LEAVE_TYPE_FILTER_OPTIONS}
-          onChange={(value) => setTypeFilter(value as LeaveType | null)}
-        />
-        <SearchableSelect
-          id="leave-person-filter"
-          label="Angajat"
-          placeholder="Toți angajații"
-          emptyMessage="Nicio persoană găsită."
-          value={personId}
-          selectedLabel={selectedPersonLabel}
-          options={personOptions}
-          onChange={setPersonId}
-        />
-      </div>
+      <ListFilters className="mt-4 max-w-3xl">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SearchableSelect
+            id="leave-type-filter"
+            label="Tip"
+            placeholder="Toate tipurile"
+            emptyMessage="Niciun tip găsit."
+            value={typeFilter}
+            options={LEAVE_TYPE_FILTER_OPTIONS}
+            onChange={(value) => setTypeFilter(value as LeaveType | null)}
+          />
+          <SearchableSelect
+            id="leave-person-filter"
+            label="Angajat"
+            placeholder="Toți angajații"
+            emptyMessage="Nicio persoană găsită."
+            value={personId}
+            selectedLabel={selectedPersonLabel}
+            options={personOptions}
+            onChange={setPersonId}
+          />
+        </div>
+      </ListFilters>
 
       {view === 'table' && error ? (
         <div className="mt-4 flex items-center justify-between gap-4 rounded-md border border-border-subtle bg-[var(--color-toast-error-bg)] px-4 py-3">

@@ -10,6 +10,7 @@ import {
   type PollDto,
 } from '@fabxpert/shared';
 import { useCallback, useEffect, useState } from 'react';
+import { InfoNote } from '@/components/InfoNote';
 import { PollDetailPanel, PollStatusBadge } from './PollDetailPanel';
 import { PollFormPanel } from './PollFormPanel';
 import { isStalePollError, pollErrorMessage } from './pollErrors';
@@ -105,11 +106,11 @@ export function PollsSection({ active }: PollsSectionProps) {
   return (
     <section>
       <div className="flex items-center justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-1.5">
           <h2 className="text-sm font-medium text-text-primary">Sondaje</h2>
-          <p className="mt-0.5 text-xs text-text-muted">
+          <InfoNote label="Sondaje">
             Întrebări scurte pentru echipă. La publicare, toți angajații primesc o notificare.
-          </p>
+          </InfoNote>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {lastUpdated ? (

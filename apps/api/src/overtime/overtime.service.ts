@@ -46,6 +46,14 @@ import {
   PRESENT_DAY_CODE,
 } from '@fabxpert/shared/accountingDocument';
 import type { LeaveType } from '@fabxpert/shared/dto/leave.dto';
+import type {
+  HoursCategoryColumnSource,
+  HoursCategoryTotals,
+} from '@fabxpert/shared/hoursCategoryColumns';
+import {
+  splitDayByHoursCategory,
+  type HoursCategoryMinutes,
+} from '@fabxpert/shared/hoursCategoryDay';
 import {
   buildAccountingTimesheetFilename,
   buildAccountingTimesheetXlsx,
@@ -69,6 +77,12 @@ const INCLUDE_EXTERNAL_EMPLOYEES = false;
  * anyone on an older month's approval list.
  */
 const WEEKEND_APPROVAL_FROM_MONTH = '2026-10';
+
+/**
+ * First month (`YYYY-MM`) whose category hours are counted apart. Before it
+ * they were ordinary work, and those months stay as they were.
+ */
+const HOURS_CATEGORIES_FROM_MONTH = '2027-01';
 
 /** First day of `date`'s month, at midnight. */
 function startOfMonth(date: Date): Date {
@@ -180,8 +194,22 @@ function leaveTypesByDay(requests: ApprovedLeave[]): Map<string, LeaveType> {
   return byDay;
 }
 
-/** A logged day plus the date it fell on, so callers can bucket it by month. */
-type DatedOvertimeDay = OvertimeDay & { workDate: Date };
+/**
+ * A logged day plus the date it fell on, so callers can bucket it by month.
+ * `loggedMinutes` is what counts against the norm; `totalMinutes` also has the
+ * category hours outside it, so it says whether the person was there at all.
+ */
+type DatedOvertimeDay = OvertimeDay & {
+  workDate: Date;
+  totalMinutes: number;
+  hoursCategories: HoursCategoryTotals[];
+};
+
+type HoursCategoryRow = HoursCategoryColumnSource & {
+  sortOrder: number;
+  /** In the admin's list and active, so it has its columns even with no hours. */
+  isListed: boolean;
+};
 
 type OvertimeSourceData = {
   /** Days each person logged time on, ready for the balance rule. */
@@ -202,6 +230,8 @@ type OvertimeSourceData = {
   weekendInBalanceThroughByPerson: Map<string, string>;
   /** Weekend hours set by hand, per person per `YYYY-MM`. */
   weekendCorrectionsByPerson: Map<string, Map<string, WeekendCorrectionRow>>;
+  /** Every hours category, removed ones included, in the admin's order. */
+  hoursCategories: HoursCategoryRow[];
 };
 
 /** A month's weekend hours set by hand; a null column stays as logged. */
@@ -247,6 +277,7 @@ type MonthActivity = {
   loggedSaturdayMinutes: number | null;
   loggedSundayMinutes: number | null;
   weekendCorrection: WeekendCorrectionRow | null;
+  hoursCategories: HoursCategoryTotals[];
 };
 
 const NO_ACTIVITY: MonthActivity = {
@@ -258,6 +289,7 @@ const NO_ACTIVITY: MonthActivity = {
   loggedSaturdayMinutes: 0,
   loggedSundayMinutes: 0,
   weekendCorrection: null,
+  hoursCategories: [],
 };
 
 /** An approved month, read back to carry from it. */
@@ -427,7 +459,14 @@ export class OvertimeService {
       rows.push({ person: toBalancePerson(person), balance });
     }
 
-    return { rows };
+    return {
+      hoursCategories: hoursCategoriesOf(
+        source,
+        monthKey,
+        rows.map((row) => row.balance),
+      ),
+      rows,
+    };
   }
 
   /** What settling `month` would do, without writing anything. */
@@ -695,7 +734,7 @@ export class OvertimeService {
     const lines: AccountingTimesheetLineDto[] = onPontaj.map((person) => {
       const days = source.daysByPerson.get(person.id) ?? [];
       const loggedByDay = new Map(
-        days.map((day) => [workDateToDayKey(day.workDate), day.loggedMinutes]),
+        days.map((day) => [workDateToDayKey(day.workDate), day]),
       );
       const leaveByDay =
         source.leaveTypesByPersonDay.get(person.id) ?? new Map<string, LeaveType>();
@@ -724,7 +763,7 @@ export class OvertimeService {
         const leave = leaveByDay.get(dayKey);
         const isPast = cursor.getTime() < today.getTime();
         const worked =
-          (loggedByDay.get(dayKey) ?? 0) > 0 ||
+          (loggedByDay.get(dayKey)?.totalMinutes ?? 0) > 0 ||
           markedPresent.has(dayKey) ||
           (isAutoPresent && cursor.getTime() <= today.getTime());
         const isWorking = isWorkingDate(cursor);
@@ -739,7 +778,7 @@ export class OvertimeService {
         // On a month read with the weekend in the balance those hours are
         // already in the overtime: written here too, they would count twice.
         weekendDayMinutes.push(
-          isWorking || weekendInBalance ? 0 : (loggedByDay.get(dayKey) ?? 0),
+          isWorking || weekendInBalance ? 0 : (loggedByDay.get(dayKey)?.loggedMinutes ?? 0),
         );
 
         if (!isExternal && !isAutoPresent && isWorking && code === '' && isPast) {
@@ -747,9 +786,9 @@ export class OvertimeService {
         }
       }
 
-      const loggedMinutes = sumBy(days, (day) => day.loggedMinutes);
       const split = accountingHours({
-        loggedMinutes,
+        // Category hours outside the norm have their own columns.
+        loggedMinutes: sumBy(days, (day) => day.loggedMinutes),
         // As logged: a weekend total corrected by hand moves no hours between
         // the weekend and the working days.
         weekendMinutes:
@@ -768,11 +807,12 @@ export class OvertimeService {
         person: toBalancePerson(person),
         isExternal,
         isAutoPresent,
-        loggedMinutes,
+        loggedMinutes: sumBy(days, (day) => day.totalMinutes),
         ...split,
         saturdaysWorked: activity.saturdaysWorked,
         saturdayMinutes: activity.saturdayMinutes,
         sundayMinutes: activity.sundayMinutes,
+        hoursCategories: activity.hoursCategories,
         dayCodes,
         weekendDayMinutes,
         missingWorkingDays,
@@ -803,6 +843,7 @@ export class OvertimeService {
       settlementOpen,
       workingDays: workingDaysInMonth(monthStart),
       export: exportRow,
+      hoursCategories: hoursCategoriesOf(source, monthKey, lines),
       lines,
       totals: {
         persons: documentLines.length,
@@ -1154,6 +1195,7 @@ export class OvertimeService {
             updatedBy: month.weekendCorrection.updatedBy?.person ?? null,
           }
         : null,
+      hoursCategories: month.hoursCategories,
       paidMinutes,
       remainingMinutes,
       remainingDays: overtimeDaysAvailable(Math.max(0, remainingMinutes), dailyWorkMinutes),
@@ -1247,6 +1289,7 @@ export class OvertimeService {
       !correction || day.workDate.getTime() >= correction.effectiveDate.getTime();
     for (const [key, days] of daysByMonth) {
       const month = entry(key);
+      month.hoursCategories = sumHoursCategories(days);
       if (readsWeekendInBalance(source, personId, key)) {
         month.earnedMinutes = overtimeBalanceMinutes(days.filter(counted), dailyWorkMinutes, {
           weekendInBalance: true,
@@ -1360,8 +1403,17 @@ export class OvertimeService {
           }
         : {};
 
-    const [dailyTotals, approvedLeave, norms, corrections, weekendInBalance, weekendCorrections] =
-      await Promise.all([
+    const [
+      dailyTotals,
+      approvedLeave,
+      norms,
+      corrections,
+      weekendInBalance,
+      weekendCorrections,
+      categoryTotals,
+      hoursCategories,
+      categoryActivities,
+    ] = await Promise.all([
       this.prisma.timesheet.groupBy({
         by: ['personId', 'workDate'],
         where: { ...notDeleted(), ...personFilter, ...workDateFilter },
@@ -1406,7 +1458,59 @@ export class OvertimeService {
           updatedBy: { select: { person: { select: { firstName: true, lastName: true } } } },
         },
       }),
+      this.prisma.timesheet.groupBy({
+        by: ['personId', 'workDate', 'activityId'],
+        where: {
+          ...notDeleted(),
+          ...personFilter,
+          activity: { hoursCategoryId: { not: null } },
+          AND: [
+            workDateFilter,
+            { workDate: { gte: parseMonthString(HOURS_CATEGORIES_FROM_MONTH) } },
+          ],
+        },
+        _sum: { durationMinutes: true },
+      }),
+      // Removed categories and activities too: hours logged on them stay theirs.
+      this.prisma.hoursCategory.findMany({
+        select: {
+          id: true,
+          name: true,
+          fillsDailyNorm: true,
+          sortOrder: true,
+          isActive: true,
+          deletedAt: true,
+        },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      }),
+      this.prisma.activity.findMany({
+        where: { hoursCategoryId: { not: null } },
+        select: { id: true, hoursCategoryId: true },
+      }),
     ]);
+
+    const categoryById = new Map(hoursCategories.map((category) => [category.id, category]));
+    const categoryIdByActivity = new Map(
+      categoryActivities.map((activity) => [activity.id, activity.hoursCategoryId]),
+    );
+    /** Per person and day, the minutes on each category. */
+    const categoriesByPersonDay = new Map<string, Map<string, HoursCategoryMinutes>>();
+    for (const row of categoryTotals) {
+      const categoryId = row.activityId ? categoryIdByActivity.get(row.activityId) : null;
+      const category = categoryId ? categoryById.get(categoryId) : undefined;
+      if (!category) {
+        continue;
+      }
+      const key = personDayKey(row.personId, row.workDate);
+      const ofDay = categoriesByPersonDay.get(key) ?? new Map<string, HoursCategoryMinutes>();
+      ofDay.set(category.id, {
+        categoryId: category.id,
+        minutes: (ofDay.get(category.id)?.minutes ?? 0) + (row._sum.durationMinutes ?? 0),
+        fillsDailyNorm: category.fillsDailyNorm,
+        sortOrder: category.sortOrder,
+      });
+      categoriesByPersonDay.set(key, ofDay);
+    }
 
     const weekendCorrectionsByPerson = new Map<string, Map<string, WeekendCorrectionRow>>();
     for (const { personId, month, ...row } of weekendCorrections) {
@@ -1469,11 +1573,29 @@ export class OvertimeService {
       const leaveByDay = leaveDaysByPerson.get(row.personId);
       const days = daysByPerson.get(row.personId) ?? [];
 
+      const totalMinutes = row._sum.durationMinutes ?? 0;
+      const leaveMinutes = leaveByDay?.get(workDateToDayKey(row.workDate)) ?? 0;
+      const isWorkingDay = isWorkingDate(row.workDate);
+      const categories = [
+        ...(categoriesByPersonDay.get(personDayKey(row.personId, row.workDate))?.values() ?? []),
+      ];
+      const split = splitDayByHoursCategory(
+        {
+          workMinutes: totalMinutes - sumBy(categories, (category) => category.minutes),
+          categories,
+          leaveMinutes,
+          isWorkingDay,
+        },
+        dailyWorkMinutesFor(normSource, row.personId),
+      );
+
       days.push({
         workDate: row.workDate,
-        loggedMinutes: row._sum.durationMinutes ?? 0,
-        leaveMinutes: leaveByDay?.get(workDateToDayKey(row.workDate)) ?? 0,
-        isWorkingDay: isWorkingDate(row.workDate),
+        loggedMinutes: split.countedMinutes,
+        totalMinutes,
+        hoursCategories: split.categories,
+        leaveMinutes,
+        isWorkingDay,
         isSaturday: row.workDate.getDay() === 6,
         isSunday: row.workDate.getDay() === 0,
         isInProgress: isSameWorkDate(row.workDate),
@@ -1489,6 +1611,10 @@ export class OvertimeService {
       correctionByPerson,
       weekendInBalanceThroughByPerson,
       weekendCorrectionsByPerson,
+      hoursCategories: hoursCategories.map(({ isActive, deletedAt, ...category }) => ({
+        ...category,
+        isListed: isActive && deletedAt === null,
+      })),
     };
   }
 
@@ -1556,7 +1682,7 @@ function wasPresentInMonth(
   monthKey: string,
 ): boolean {
   const logged = (source.daysByPerson.get(personId) ?? []).some(
-    (day) => day.loggedMinutes > 0 && formatMonth(day.workDate) === monthKey,
+    (day) => day.totalMinutes > 0 && formatMonth(day.workDate) === monthKey,
   );
   if (logged) {
     return true;
@@ -1594,6 +1720,45 @@ function readsWeekendInBalance(
 ): boolean {
   const through = source.weekendInBalanceThroughByPerson.get(personId);
   return through !== undefined && monthKey <= through;
+}
+
+function personDayKey(personId: string, workDate: Date): string {
+  return `${personId}|${workDateToDayKey(workDate)}`;
+}
+
+/** A month's days added up per category. */
+function sumHoursCategories(days: DatedOvertimeDay[]): HoursCategoryTotals[] {
+  const byCategory = new Map<string, HoursCategoryTotals>();
+  for (const entry of days.flatMap((day) => day.hoursCategories)) {
+    const total = byCategory.get(entry.categoryId);
+    byCategory.set(entry.categoryId, {
+      categoryId: entry.categoryId,
+      inNormMinutes: (total?.inNormMinutes ?? 0) + entry.inNormMinutes,
+      outsideNormMinutes: (total?.outsideNormMinutes ?? 0) + entry.outsideNormMinutes,
+    });
+  }
+  return [...byCategory.values()];
+}
+
+/**
+ * The categories a month's tables have columns for: the active ones, plus any
+ * other with hours in the month, so nothing logged goes missing. None before
+ * categories were counted apart.
+ */
+function hoursCategoriesOf(
+  source: Pick<OvertimeSourceData, 'hoursCategories'>,
+  monthKey: string,
+  rows: { hoursCategories: HoursCategoryTotals[] }[],
+): HoursCategoryColumnSource[] {
+  if (monthKey < HOURS_CATEGORIES_FROM_MONTH) {
+    return [];
+  }
+  const used = new Set(
+    rows.flatMap((row) => row.hoursCategories.map((entry) => entry.categoryId)),
+  );
+  return source.hoursCategories
+    .filter((category) => category.isListed || used.has(category.id))
+    .map(({ id, name, fillsDailyNorm }) => ({ id, name, fillsDailyNorm }));
 }
 
 function addTo(map: Map<string, number>, key: string, minutes: number): void {

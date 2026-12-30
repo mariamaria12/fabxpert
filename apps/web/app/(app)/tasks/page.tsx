@@ -13,9 +13,9 @@ import {
 } from '@fabxpert/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
+import { ListFilters } from '@/components/ListFilters';
+import { SearchField } from '@/components/SearchField';
 import { SearchableSelect } from '@/components/SearchableSelect';
-import { SelectField } from '@/components/SelectField';
 import { useReloadOnTasksChanged } from '@/context/TasksContext';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
@@ -47,7 +47,6 @@ export default function TasksPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const searchAutofill = useSearchAutofillProps();
   const lookups = useTaskLookups();
 
   const projectId = searchParams.get('project');
@@ -218,22 +217,7 @@ export default function TasksPage() {
             Toate task-urile tale și ale echipei, organizate pe proiecte.
           </p>
         </div>
-        <div className="flex w-full items-center gap-3 sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-            <i
-              className="ti ti-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-muted"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Caută task-uri…"
-              aria-label="Caută task-uri"
-              className="w-full rounded-md border border-border bg-surface-raised py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              {...searchAutofill}
-            />
-          </div>
+        <div className="flex w-full items-center justify-end gap-3 sm:w-auto">
           <button
             type="button"
             onClick={() => setParams({ new: '1' })}
@@ -263,50 +247,59 @@ export default function TasksPage() {
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
-        <div className="col-span-2 md:w-64">
-          <SearchableSelect
-            id="taskFilterProject"
-            label="Proiect"
-            value={projectId}
-            options={lookups.projectOptions}
-            placeholder="Toate proiectele"
-            onChange={(next) => setParams({ project: next })}
+      <ListFilters className="mt-4">
+        <div className="max-w-md">
+          <SearchField
+            id="tasks-search"
+            value={search}
+            onChange={setSearch}
+            placeholder="Caută task-uri…"
           />
         </div>
-        {scope === 'all' ? (
-          <div className="col-span-2 md:w-52">
+        <div className="mt-3 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
+          <div className="md:w-64">
             <SearchableSelect
-              id="taskFilterAssignee"
-              label="Responsabil"
-              value={assigneeUserId}
-              options={lookups.assigneeOptions}
-              placeholder="Toți"
-              onChange={setAssigneeUserId}
+              id="taskFilterProject"
+              label="Proiect"
+              value={projectId}
+              options={lookups.projectOptions}
+              placeholder="Toate proiectele"
+              onChange={(next) => setParams({ project: next })}
             />
           </div>
-        ) : null}
-        <div className="col-span-2 md:w-48">
-          <SelectField
-            id="taskFilterDue"
-            label="Termen"
-            value={due}
-            options={DUE_FILTER_OPTIONS}
-            allowEmpty
-            placeholder="Toate"
-            onChange={(next) => setDue(next as TaskDueFilter)}
-          />
+          {scope === 'all' ? (
+            <div className="md:w-52">
+              <SearchableSelect
+                id="taskFilterAssignee"
+                label="Responsabil"
+                value={assigneeUserId}
+                options={lookups.assigneeOptions}
+                placeholder="Toți"
+                onChange={setAssigneeUserId}
+              />
+            </div>
+          ) : null}
+          <div className="md:w-48">
+            <SearchableSelect
+              id="taskFilterDue"
+              label="Termen"
+              value={due || null}
+              options={DUE_FILTER_OPTIONS}
+              placeholder="Toate"
+              onChange={(next) => setDue((next ?? '') as TaskDueFilter)}
+            />
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 py-2.5 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              checked={includeDone}
+              onChange={(event) => setIncludeDone(event.target.checked)}
+              className="size-4 rounded border-border accent-accent"
+            />
+            Include finalizate
+          </label>
         </div>
-        <label className="col-span-2 flex cursor-pointer items-center gap-2 py-2.5 text-sm text-text-secondary md:col-span-1">
-          <input
-            type="checkbox"
-            checked={includeDone}
-            onChange={(event) => setIncludeDone(event.target.checked)}
-            className="size-4 accent-[var(--color-primary)]"
-          />
-          Include finalizate
-        </label>
-      </div>
+      </ListFilters>
 
       <div className="mt-4">
         <TaskAttentionSummary

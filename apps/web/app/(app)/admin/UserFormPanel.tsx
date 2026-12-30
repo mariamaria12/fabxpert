@@ -20,6 +20,7 @@ import {
 } from '@fabxpert/shared';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/SearchableSelect';
+import { InfoNote } from '@/components/InfoNote';
 import { PasswordField } from '@/components/PasswordField';
 import { SelectField } from '@/components/SelectField';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
@@ -584,13 +585,15 @@ export function UserFormPanel({ open, mode, user, onClose, onSaved }: UserFormPa
             value={values.dailyWorkHours}
             error={fieldErrors.dailyWorkHours}
             disabled={isBusy || !values.personId}
+            info={
+              <>
+                Orele de pontat pe zi, conform contractului. Ce e peste normă intră la ore
+                suplimentare, ce e sub normă se scade. Lasă gol pentru {DAILY_WORK_MINUTES / 60}{' '}
+                ore. Se salvează pe persoană, nu pe cont.
+              </>
+            }
             onChange={(value) => updateField('dailyWorkHours', value)}
           />
-          <p className="mt-1 text-xs text-text-muted">
-            Orele de pontat pe zi, conform contractului. Ce e peste normă intră la ore
-            suplimentare, ce e sub normă se scade. Lasă gol pentru {DAILY_WORK_MINUTES / 60} ore.
-            Se salvează pe persoană, nu pe cont.
-          </p>
         </div>
 
         <div>
@@ -606,84 +609,84 @@ export function UserFormPanel({ open, mode, user, onClose, onSaved }: UserFormPa
           </label>
           {!values.isActive && (
             <p className="mt-1 text-xs text-text-muted">
-              Contul inactiv este deconectat imediat și nu se mai poate conecta. Apare la
-              „Conturi inactive”.
+              Contul inactiv este deconectat imediat și nu se mai poate conecta. Apare la „Conturi
+              inactive”.
             </p>
           )}
         </div>
 
-        <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={values.role === 'ADMIN' || values.isOfficeUser}
-            disabled={isBusy || values.role === 'ADMIN'}
-            onChange={(event) => updateField('isOfficeUser', event.target.checked)}
-            className="mt-0.5 size-4 rounded border-border accent-accent"
-          />
-          <span>
-            Office
-            <span className="mt-0.5 block text-xs text-text-muted">
-              {values.role === 'ADMIN'
-                ? 'Conturile de administrator sunt automat office.'
-                : 'Apare la „Office” în administrare și nu e numărat la „nu au pontat”.'}
-            </span>
-          </span>
-        </label>
-
-        {values.role === 'ADMIN' && (
-          <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
             <input
               type="checkbox"
-              checked={values.autoPresence}
-              disabled={isBusy || !values.personId}
-              onChange={(event) => updateField('autoPresence', event.target.checked)}
-              className="mt-0.5 size-4 rounded border-border accent-accent"
+              checked={values.role === 'ADMIN' || values.isOfficeUser}
+              disabled={isBusy || values.role === 'ADMIN'}
+              onChange={(event) => updateField('isOfficeUser', event.target.checked)}
+              className="size-4 rounded border-border accent-accent"
             />
-            <span>
-              Prezență automată
-              <span className="mt-0.5 block text-xs text-text-muted">
-                Nu pontează în aplicație (conducere, contabilitate). Pe pontajul pentru
-                contabilitate apare prezent în fiecare zi lucrătoare fără concediu aprobat; nu are
-                ore suplimentare. Se salvează pe persoană, nu pe cont.
-              </span>
-            </span>
+            Office
           </label>
+          <InfoNote label="Office">
+            {values.role === 'ADMIN'
+              ? 'Conturile de administrator sunt automat office.'
+              : 'Apare la „Office” în administrare și nu e numărat la „nu au pontat”.'}
+          </InfoNote>
+        </div>
+
+        {values.role === 'ADMIN' && (
+          <div className="flex items-center gap-1.5">
+            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={values.autoPresence}
+                disabled={isBusy || !values.personId}
+                onChange={(event) => updateField('autoPresence', event.target.checked)}
+                className="size-4 rounded border-border accent-accent"
+              />
+              Prezență automată
+            </label>
+            <InfoNote label="Prezență automată">
+              Nu pontează în aplicație (conducere, contabilitate). Pe pontajul pentru contabilitate
+              apare prezent în fiecare zi lucrătoare fără concediu aprobat; nu are ore suplimentare.
+              Se salvează pe persoană, nu pe cont.
+            </InfoNote>
+          </div>
         )}
 
-        <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={values.angajatExtern}
-            disabled={isBusy}
-            onChange={(event) => updateField('angajatExtern', event.target.checked)}
-            className="mt-0.5 size-4 rounded border-border accent-accent"
-          />
-          <span>
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              checked={values.angajatExtern}
+              disabled={isBusy}
+              onChange={(event) => updateField('angajatExtern', event.target.checked)}
+              className="size-4 rounded border-border accent-accent"
+            />
             Angajat extern (colaborator)
-            <span className="mt-0.5 block text-xs text-text-muted">
-              Nu intră în documentul pentru contabilitate și nu i se cer zile lipsă — nu are un
-              număr fix de zile. Nu primește sondaje.
-            </span>
-          </span>
-        </label>
+          </label>
+          <InfoNote label="Angajat extern (colaborator)">
+            Nu intră în documentul pentru contabilitate și nu i se cer zile lipsă — nu are un număr
+            fix de zile. Nu primește sondaje.
+          </InfoNote>
+        </div>
 
-        <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={values.angajatExtern || values.restrictedProjects}
-            disabled={isBusy || values.angajatExtern}
-            onChange={(event) => updateField('restrictedProjects', event.target.checked)}
-            className="mt-0.5 size-4 rounded border-border accent-accent"
-          />
-          <span>
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              checked={values.angajatExtern || values.restrictedProjects}
+              disabled={isBusy || values.angajatExtern}
+              onChange={(event) => updateField('restrictedProjects', event.target.checked)}
+              className="size-4 rounded border-border accent-accent"
+            />
             Vede doar proiecte alocate specific
-            <span className="mt-0.5 block text-xs text-text-muted">
-              {values.angajatExtern
-                ? 'Colaboratorii externi văd întotdeauna doar proiectele alocate specific.'
-                : 'Ascunde proiectele vizibile pentru „Toți”; rămân doar cele atribuite funcției sale.'}
-            </span>
-          </span>
-        </label>
+          </label>
+          <InfoNote label="Vede doar proiecte alocate specific">
+            {values.angajatExtern
+              ? 'Colaboratorii externi văd întotdeauna doar proiectele alocate specific.'
+              : 'Ascunde proiectele vizibile pentru „Toți”; rămân doar cele atribuite funcției sale.'}
+          </InfoNote>
+        </div>
 
         {formError && (
           <p role="alert" className="text-sm text-danger">

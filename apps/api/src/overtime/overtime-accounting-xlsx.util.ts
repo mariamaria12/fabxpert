@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { ACCOUNTING_DAY_CODES, accountingDocumentLines } from '@fabxpert/shared/accountingDocument';
 import type { AccountingTimesheetResponse } from '@fabxpert/shared/dto/overtime.dto';
+import { hoursCategoryColumns } from '@fabxpert/shared/hoursCategoryColumns';
 import { isPublicHoliday } from '@fabxpert/shared/workDate';
 
 /**
@@ -14,7 +15,8 @@ import { isPublicHoliday } from '@fabxpert/shared/workDate';
  * was worked shows its hours in the grid, and next to the count of Saturdays
  * worked two columns total those cells — Saturdays with public holidays, and
  * Sundays. They are priced per hour by the accountant afterwards, so no rate
- * for them is written into "Total de plată".
+ * for them is written into "Total de plată". The hours categories follow the
+ * same rule: columns of plain hours after the Sunday ones, no rate.
  * Only the payroll is on it: external collaborators stay off the document.
  */
 
@@ -54,9 +56,6 @@ const FIRST_DAY_COLUMN = 3; // C
 const LAST_DAY_COLUMN = FIRST_DAY_COLUMN + DAY_COLUMNS - 1; // AG
 const FIRST_PERSON_ROW = 4;
 
-/** Empty in their sheet, between the pay columns and the grand total. */
-const UNUSED_COLUMN = 53; // BA
-
 // The EDENRED cross-check block, written beside the legend as in their sheet.
 const CHECK_TITLE_COLUMN = 8; // H
 const CHECK_LABEL_COLUMN = 9; // I
@@ -85,32 +84,43 @@ const SUMMARY_HEADERS: { header: string; width: number }[] = [
   { header: 'Tichete masă DB', width: 8.1 },
 ];
 
-// 1-based columns of the summary block, in header order.
-const COL = {
-  worked: 34, // AH
-  leave: 35, // AI
-  absent: 36, // AJ
-  unpaid: 37, // AK
-  workingDays: 38, // AL
-  netCard: 39, // AM
-  saturdays: 40, // AN
-  saturdayHours: 41, // AO
-  sundayHours: 42, // AP
-  extraHours: 43, // AQ
-  extraRate: 44, // AR
-  net: 45, // AS
-  totalPay: 46, // AT
-  advances: 47, // AU
-  payroll: 48, // AV
-  edenred: 49, // AW
-  extra: 50, // AX
-  dashboardHours: 51, // AY
-  mealTickets: 52, // AZ
-  grandTotal: 54, // BB — untitled in the template, kept for its total
-} as const;
+/** The category columns go in after "Ore duminică", next to the other hours counted apart. */
+const CATEGORY_HEADERS_AT = SUMMARY_HEADERS.findIndex((item) => item.header === 'Ore duminică') + 1;
+const CATEGORY_COLUMN_WIDTH = 11.7;
 
-/** The two weekend totals: each adds up the hours written in the day grid. */
-const WEEKEND_HOUR_COLUMNS: number[] = [COL.saturdayHours, COL.sundayHours];
+/**
+ * 1-based columns of the summary block, in header order. The letters are the
+ * ones without category columns; `shift` moves everything after them.
+ */
+function summaryColumns(shift: number) {
+  return {
+    worked: 34, // AH
+    leave: 35, // AI
+    absent: 36, // AJ
+    unpaid: 37, // AK
+    workingDays: 38, // AL
+    netCard: 39, // AM
+    saturdays: 40, // AN
+    saturdayHours: 41, // AO
+    sundayHours: 42, // AP
+    firstCategory: 43,
+    extraHours: 43 + shift, // AQ
+    extraRate: 44 + shift, // AR
+    net: 45 + shift, // AS
+    totalPay: 46 + shift, // AT
+    advances: 47 + shift, // AU
+    payroll: 48 + shift, // AV
+    edenred: 49 + shift, // AW
+    extra: 50 + shift, // AX
+    dashboardHours: 51 + shift, // AY
+    mealTickets: 52 + shift, // AZ
+    /** Empty in their sheet, between the pay columns and the grand total. */
+    unused: 53 + shift, // BA
+    grandTotal: 54 + shift, // BB — untitled in the template, kept for its total
+  };
+}
+
+type SummaryColumns = ReturnType<typeof summaryColumns>;
 
 /** Whole hours without a decimal separator, the rest as they are: 8, 7.5. */
 const HOURS_FORMAT = 'General';
@@ -203,6 +213,7 @@ export function buildAccountingTimesheetFilename(month: string): string {
  */
 function writeCrossChecks(
   sheet: ExcelJS.Worksheet,
+  COL: SummaryColumns,
   rows: { totalRow: number; legendRow: number; lastPersonRow: number },
 ): void {
   const { totalRow, legendRow, lastPersonRow } = rows;
@@ -280,6 +291,19 @@ export async function buildAccountingTimesheetXlsx(
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const lines = accountingDocumentLines(report.lines);
 
+  const categoryColumns = hoursCategoryColumns(report.hoursCategories);
+  const COL = summaryColumns(categoryColumns.length);
+  const summaryHeaders = [
+    ...SUMMARY_HEADERS.slice(0, CATEGORY_HEADERS_AT),
+    ...categoryColumns.map(({ header }) => ({ header, width: CATEGORY_COLUMN_WIDTH })),
+    ...SUMMARY_HEADERS.slice(CATEGORY_HEADERS_AT),
+  ];
+  // The two weekend totals add up the hours written in the day grid.
+  const weekendHourColumns: number[] = [COL.saturdayHours, COL.sundayHours];
+  const categoryAt = (column: number) => categoryColumns[column - COL.firstCategory];
+  const isHoursTotal = (column: number) =>
+    weekendHourColumns.includes(column) || categoryAt(column) !== undefined;
+
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(`${MONTH_SHORT[monthIndex]} ${year}`);
 
@@ -288,7 +312,7 @@ export async function buildAccountingTimesheetXlsx(
   for (let column = FIRST_DAY_COLUMN; column <= LAST_DAY_COLUMN; column += 1) {
     sheet.getColumn(column).width = column === FIRST_DAY_COLUMN ? 7 : 6.3;
   }
-  SUMMARY_HEADERS.forEach((item, index) => {
+  summaryHeaders.forEach((item, index) => {
     sheet.getColumn(COL.worked + index).width = item.width;
   });
 
@@ -341,7 +365,7 @@ export async function buildAccountingTimesheetXlsx(
     cell.border = THIN;
   }
 
-  SUMMARY_HEADERS.forEach((item, index) => {
+  summaryHeaders.forEach((item, index) => {
     const column = COL.worked + index;
     const stands = column === COL.worked || column === COL.netCard;
     sheet.mergeCells(1, column, 2, column);
@@ -448,12 +472,12 @@ export async function buildAccountingTimesheetXlsx(
     }
 
     for (let column: number = COL.worked; column <= COL.grandTotal; column += 1) {
-      if (column === UNUSED_COLUMN) {
+      if (column === COL.unused) {
         continue;
       }
       const cell = sheet.getCell(row, column);
       const formula = formulas[column];
-      if (formula && WEEKEND_HOUR_COLUMNS.includes(column)) {
+      if (formula && weekendHourColumns.includes(column)) {
         const isSaturday = column === COL.saturdayHours;
         const gridMinutes = sumWeekendMinutes(
           line.weekendDayMinutes,
@@ -475,6 +499,8 @@ export async function buildAccountingTimesheetXlsx(
         cell.value = report.workingDays;
       } else if (column === COL.saturdays) {
         cell.value = line.saturdaysWorked;
+      } else if (categoryAt(column)) {
+        cell.value = hoursOrBlank(categoryAt(column).minutes(line.hoursCategories));
       } else if (column === COL.extraHours) {
         cell.value = hoursOrBlank(line.overtimeMinutes);
       }
@@ -486,7 +512,7 @@ export async function buildAccountingTimesheetXlsx(
       cell.numFmt =
         column === COL.worked
           ? '0'
-          : WEEKEND_HOUR_COLUMNS.includes(column)
+          : isHoursTotal(column)
             ? HOURS_TOTAL_FORMAT
             : column === COL.extraHours
               ? '0.0##'
@@ -503,6 +529,7 @@ export async function buildAccountingTimesheetXlsx(
     COL.saturdays,
     COL.saturdayHours,
     COL.sundayHours,
+    ...categoryColumns.map((_, index) => COL.firstCategory + index),
     COL.extraHours,
     COL.net,
     COL.totalPay,
@@ -534,11 +561,7 @@ export async function buildAccountingTimesheetXlsx(
       cell.alignment = CENTER;
       cell.border = THIN;
       cell.numFmt =
-        column === COL.worked
-          ? '0'
-          : WEEKEND_HOUR_COLUMNS.includes(column)
-            ? HOURS_TOTAL_FORMAT
-            : COUNT_FORMAT;
+        column === COL.worked ? '0' : isHoursTotal(column) ? HOURS_TOTAL_FORMAT : COUNT_FORMAT;
       if (banded) {
         cell.fill = TOTAL_FILL;
       }
@@ -591,7 +614,7 @@ export async function buildAccountingTimesheetXlsx(
     }
   });
 
-  writeCrossChecks(sheet, { totalRow, legendRow, lastPersonRow });
+  writeCrossChecks(sheet, COL, { totalRow, legendRow, lastPersonRow });
 
   sheet.views = [{ state: 'frozen', xSplit: 2, ySplit: 3 }];
 

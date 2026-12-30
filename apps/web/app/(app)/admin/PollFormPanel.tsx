@@ -18,6 +18,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PollPreviewModal } from './PollPreviewModal';
 import { pollErrorMessage } from './pollErrors';
 import { DateField } from '@/components/DateField';
+import { InfoNote } from '@/components/InfoNote';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
 import { TextField } from '@/components/TextField';
 import { FORM_FIELD_CLASS, FORM_LABEL_CLASS } from '@/components/formFieldStyles';
@@ -325,7 +326,15 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
         className="flex flex-col gap-4"
       >
         <div>
-          <span className={FORM_LABEL_CLASS}>Tip răspuns</span>
+          <div className="flex items-start gap-1.5">
+            <span className={FORM_LABEL_CLASS}>Tip răspuns</span>
+            {isCalendar && (
+              <InfoNote label="Tip răspuns">
+                Angajatul alege zilele de concediu pe un calendar; zilele alese devin cereri de
+                concediu de odihnă, în așteptarea aprobării.
+              </InfoNote>
+            )}
+          </div>
           <div
             role="radiogroup"
             aria-label="Tip răspuns"
@@ -363,12 +372,6 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
               );
             })}
           </div>
-          {isCalendar && (
-            <p className="mt-1 text-xs text-text-muted">
-              Angajatul alege zilele de concediu pe un calendar; zilele alese devin cereri de
-              concediu de odihnă, în așteptarea aprobării.
-            </p>
-          )}
         </div>
 
         <TextField
@@ -440,46 +443,46 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
             <div>
               <span className={FORM_LABEL_CLASS}>Informații afișate</span>
               <div className="flex flex-col gap-2">
-                <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-                  <input
-                    type="checkbox"
-                    checked={values.showLeaveBalance}
-                    disabled={isSubmitting}
-                    onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        showLeaveBalance: event.target.checked,
-                      }))
-                    }
-                    className="mt-0.5 size-4 rounded border-border accent-accent"
-                  />
-                  <span>
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={values.showLeaveBalance}
+                      disabled={isSubmitting}
+                      onChange={(event) =>
+                        setValues((current) => ({
+                          ...current,
+                          showLeaveBalance: event.target.checked,
+                        }))
+                      }
+                      className="size-4 rounded border-border accent-accent"
+                    />
                     Zile de concediu disponibile
-                    <span className="mt-0.5 block text-xs text-text-muted">
-                      Soldul fiecărui angajat și câte îi rămân după ce alege.
-                    </span>
-                  </span>
-                </label>
-                <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-                  <input
-                    type="checkbox"
-                    checked={values.showPublicHolidays}
-                    disabled={isSubmitting}
-                    onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        showPublicHolidays: event.target.checked,
-                      }))
-                    }
-                    className="mt-0.5 size-4 rounded border-border accent-accent"
-                  />
-                  <span>
+                  </label>
+                  <InfoNote label="Zile de concediu disponibile">
+                    Soldul fiecărui angajat și câte îi rămân după ce alege.
+                  </InfoNote>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={values.showPublicHolidays}
+                      disabled={isSubmitting}
+                      onChange={(event) =>
+                        setValues((current) => ({
+                          ...current,
+                          showPublicHolidays: event.target.checked,
+                        }))
+                      }
+                      className="size-4 rounded border-border accent-accent"
+                    />
                     Zile libere legale
-                    <span className="mt-0.5 block text-xs text-text-muted">
-                      Sărbătorile legale apar colorate cu roșu.
-                    </span>
-                  </span>
-                </label>
+                  </label>
+                  <InfoNote label="Zile libere legale">
+                    Sărbătorile legale apar colorate cu roșu.
+                  </InfoNote>
+                </div>
               </div>
             </div>
           </div>
@@ -565,23 +568,23 @@ export function PollFormPanel({ open, mode, poll, onClose, onSaved }: PollFormPa
               )}
             </div>
 
-            <label className="inline-flex items-start gap-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={values.allowMultiple}
-                disabled={isSubmitting || optionsLocked}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, allowMultiple: event.target.checked }))
-                }
-                className="mt-0.5 size-4 rounded border-border accent-accent"
-              />
-              <span>
+            <div className="flex items-center gap-1.5">
+              <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={values.allowMultiple}
+                  disabled={isSubmitting || optionsLocked}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, allowMultiple: event.target.checked }))
+                  }
+                  className="size-4 rounded border-border accent-accent"
+                />
                 Permite mai multe răspunsuri
-                <span className="mt-0.5 block text-xs text-text-muted">
-                  Fiecare poate bifa mai multe opțiuni, nu doar una.
-                </span>
-              </span>
-            </label>
+              </label>
+              <InfoNote label="Permite mai multe răspunsuri">
+                Fiecare poate bifa mai multe opțiuni, nu doar una.
+              </InfoNote>
+            </div>
           </>
         )}
 

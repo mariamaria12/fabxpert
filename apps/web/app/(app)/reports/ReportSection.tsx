@@ -1,27 +1,32 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { InfoNote } from '@/components/InfoNote';
 
 /** The card every Rapoarte block sits in — one title, one optional hint. */
 export function SectionCard({
   title,
   hint,
+  info,
   className,
   children,
 }: {
   title: string;
   hint?: ReactNode;
+  /** How to read the section, in a note beside the title. */
+  info?: ReactNode;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <section
-      className={`rounded-lg border border-border-subtle bg-surface p-3 ${className ?? ''}`}
-    >
-      <header className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-          {title}
-        </h2>
+    <section className={`rounded-lg border border-border-subtle bg-surface p-3 ${className ?? ''}`}>
+      <header className={`flex items-baseline justify-between gap-2 ${children ? 'mb-2' : ''}`}>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            {title}
+          </h2>
+          {info && <InfoNote label={title}>{info}</InfoNote>}
+        </div>
         {hint && <span className="shrink-0 text-[10px] text-text-muted">{hint}</span>}
       </header>
       {children}

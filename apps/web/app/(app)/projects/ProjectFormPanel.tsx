@@ -50,6 +50,7 @@ import { SearchableSelect, type SearchableSelectOption } from '@/components/Sear
 import { SelectField } from '@/components/SelectField';
 import { FinisajField } from '@/components/FinisajField';
 import { RalNotesField } from '@/components/RalNotesField';
+import { InfoNote } from '@/components/InfoNote';
 import { TextField } from '@/components/TextField';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
 import { useToast } from '@/context/ToastContext';
@@ -1067,11 +1068,11 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
           placeholder="Caută funcție…"
           emptyMessage="Nicio funcție găsită."
           selectAllLabel="Adaugă-i pe toți"
-          helperText="Lasă gol pentru a fi vizibil tuturor angajaților interni."
+          info="Lasă gol pentru a fi vizibil tuturor angajaților interni."
           onChange={(visibleForRoleIds) => updateField('visibleForRoleIds', visibleForRoleIds)}
         />
 
-        <div>
+        <div className="flex items-center gap-1.5">
           <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
             <input
               type="checkbox"
@@ -1085,15 +1086,15 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             />
             Gata de execuție
           </label>
-          <p className="mt-1.5 text-xs text-text-muted">
+          <InfoNote label="Gata de execuție">
             Proiectele gata de execuție apar angajaților în aplicația mobilă. La fixarea pe
             panou, la anularea fixării și la schimbarea statusului se setează automat: bifat
             dacă proiectul e fixat și în producție, altfel debifat. Poți schimba oricând manual.
-          </p>
+          </InfoNote>
         </div>
 
         {!values.isInternal && (
-          <div>
+          <div className="flex items-center gap-1.5">
             <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
               <input
                 type="checkbox"
@@ -1107,15 +1108,15 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
               />
               Pe șantier
             </label>
-            <p className="mt-1.5 text-xs text-text-muted">
+            <InfoNote label="Pe șantier">
               Proiectul apare angajaților pe telefon la „Pe șantier”, pentru montaj și drum.
               Nu depinde de status, de fixare sau de bifa de mai sus: un proiect poate fi în
               hală și pe șantier în același timp. Se bifează și se debifează doar de mână.
-            </p>
+            </InfoNote>
           </div>
         )}
 
-        <div>
+        <div className="flex items-center gap-1.5">
           <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
             <input
               type="checkbox"
@@ -1129,11 +1130,11 @@ export function ProjectFormPanel({ open, mode, project, onClose, onSaved }: Proj
             />
             Proiect intern
           </label>
-          <p className="mt-1.5 text-xs text-text-muted">
+          <InfoNote label="Proiect intern">
             Pentru orele care nu țin de nicio lucrare. Pe telefon apare tuturor angajaților la
             „Fără proiect”, indiferent de bifa de mai sus și de funcții. Nu apare în lista de
             proiecte, pe panou sau în rapoartele pe proiect; orele se numără normal la pontaj.
-          </p>
+          </InfoNote>
         </div>
 
         <div ref={nameFieldRef}>

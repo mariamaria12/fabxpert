@@ -14,20 +14,17 @@ import { paginateSlice, personMatchesSearch } from './personSearch';
 import { loadAllPages } from '@/utils/loadAllPages';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { editActionColumn } from '@/components/editActionColumn';
+import { SearchField } from '@/components/SearchField';
 import { FiltersToggle } from '@/components/FiltersToggle';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { Pagination } from '@/components/Pagination';
 import { PersonAvatar } from '@/components/PersonAvatar';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 const DEFAULT_SORT_BY: PersonListSortBy = 'name';
 const DEFAULT_SORT_ORDER: SortOrder = 'asc';
-
-const searchInputClassName =
-  'w-full max-w-md rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 function nullableCell(value: string | null | undefined) {
   if (!value) {
@@ -213,7 +210,6 @@ function PersonTableSection({
 }
 
 export default function PeoplePage() {
-  const searchAutofill = useSearchAutofillProps();
   const [searchInput, setSearchInput] = useState('');
   const isMobile = useIsMobile();
   // Phones keep the search bar behind the toggle, like the projects list.
@@ -283,15 +279,12 @@ export default function PeoplePage() {
       </div>
 
       {!showEmptyState && (!isMobile || mobileFiltersOpen) && (
-        <div className="mt-3 sm:mt-4">
-          <input
-            type="search"
+        <div className="mt-3 max-w-md sm:mt-4">
+          <SearchField
+            id="people-search"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Caută după nume, e-mail, telefon sau funcție..."
-            aria-label="Caută după nume, e-mail, telefon sau funcție"
-            className={searchInputClassName}
-            {...searchAutofill}
+            onChange={setSearchInput}
+            placeholder="Caută după nume, e-mail, telefon sau funcție…"
           />
         </div>
       )}

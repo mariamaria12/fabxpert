@@ -9,8 +9,9 @@ import {
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
+import { ListFilters } from '@/components/ListFilters';
+import { SearchField } from '@/components/SearchField';
 import { ActiveProjectsView } from './ActiveProjectsView';
 import { ActivityNormsView } from './ActivityNormsView';
 import { NoProjectHoursView } from './NoProjectHoursView';
@@ -28,9 +29,6 @@ const ReportCharts = dynamic(() => import('./ReportCharts'), {
   ssr: false,
   loading: () => <ChartsSkeleton />,
 });
-
-const searchInputClassName =
-  'w-full rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 function EmptyState() {
   return (
@@ -150,7 +148,6 @@ function ProductivityTab({
 
 export function ReportsView() {
   const searchParams = useSearchParams();
-  const searchAutofill = useSearchAutofillProps();
   // Read once on arrival; from then on the address follows the state.
   const [initialLocation] = useState(() => readReportsLocation(searchParams));
   const [tab, setTab] = useState<ReportTab>(initialLocation.tab);
@@ -179,17 +176,14 @@ export function ReportsView() {
 
       {/* Filters the projects already on the tab; the last two list none. */}
       {(tab === 'productivity' || tab === 'active') && (
-        <div className="mt-4 max-w-md">
-          <input
-            type="search"
+        <ListFilters className="mt-4 max-w-md">
+          <SearchField
+            id="reports-project-search"
             value={projectSearch}
-            onChange={(event) => setProjectSearch(event.target.value)}
-            placeholder="Caută după denumire sau cod..."
-            aria-label="Caută după denumire sau cod"
-            className={searchInputClassName}
-            {...searchAutofill}
+            onChange={setProjectSearch}
+            placeholder="Caută după denumire sau cod…"
           />
-        </div>
+        </ListFilters>
       )}
 
       <div className="mt-6 flex-1">

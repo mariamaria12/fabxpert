@@ -6,7 +6,9 @@ import { UserFormPanel } from './UserFormPanel';
 import { ImpersonationModal } from './impersonation/ImpersonationModal';
 import { PersonAvatar } from '@/components/PersonAvatar';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
+import { ListFilters } from '@/components/ListFilters';
 import { Pagination } from '@/components/Pagination';
+import { SearchField } from '@/components/SearchField';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import { loadAllPages } from '@/utils/loadAllPages';
 import { replaceById } from '@/utils/replaceById';
@@ -15,9 +17,6 @@ const PAGE_SIZE = 20;
 const LOAD_PAGE_SIZE = 200;
 const SEARCH_DEBOUNCE_MS = 300;
 const DEFAULT_SORT_ORDER: SortOrder = 'asc';
-
-const searchInputClassName =
-  'w-full min-w-[14rem] max-w-md rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 interface UsersTabProps {
   active: boolean;
@@ -353,16 +352,14 @@ export function UsersTab({ active }: UsersTabProps) {
         )}
       </div>
 
-      <div className="mt-4 min-w-[14rem] max-w-md">
-        <input
-          type="search"
+      <ListFilters className="mt-4 max-w-md">
+        <SearchField
+          id="users-search"
           value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="Caută după nume sau e-mail..."
-          aria-label="Caută utilizatori"
-          className={searchInputClassName}
+          onChange={setSearchInput}
+          placeholder="Caută după nume sau e-mail…"
         />
-      </div>
+      </ListFilters>
 
       {error && (
         <div className="mt-4 flex items-center justify-between gap-4 rounded-md border border-border-subtle bg-[var(--color-toast-error-bg)] px-4 py-3">

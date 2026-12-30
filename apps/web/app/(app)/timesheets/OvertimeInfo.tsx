@@ -41,6 +41,15 @@ export function OvertimeRulesInfo({ approvalStatus }: { approvalStatus?: string 
         ]}
       />
       <InfoSection
+        title="Categoriile de ore"
+        items={[
+          'Din ianuarie 2027, orele de pe o categorie (de exemplu tranzit) se numără separat și nu produc ore suplimentare.',
+          '„În normă” sunt orele care au completat ziua până la norma persoanei: fac deja parte din orele normale.',
+          '„Peste normă” sunt orele rămase, inclusiv tot ce s-a pontat pe categorie sâmbăta, duminica și de sărbători. Nu intră în sold și nici în coloanele de weekend.',
+          'O categorie care nu completează norma are o singură coloană, cu toate orele ei.',
+        ]}
+      />
+      <InfoSection
         title="Soldul"
         items={[
           'Soldul lunii: reportul din luna trecută, plus orele suplimentare ale lunii, minus recuperările luate și orele deja aprobate la plată.',
@@ -112,6 +121,7 @@ export function AccountingTimesheetInfo() {
           'Orele normale sunt orele pontate fără cele peste program.',
           'Orele suplimentare sunt doar cele aprobate pentru plată în tab-ul „Aprobări”.',
           'Orele de sâmbătă, de sărbători legale și de duminică se numără separat, așa cum au fost pontate, chiar și neaprobate.',
+          'Din ianuarie 2027, categoriile de ore au coloanele lor, în tabel și în document: „în normă” (incluse deja în orele normale) și „peste normă” (neincluse în Total ore). Apar așa cum au fost pontate, fără aprobare.',
         ]}
       />
       <InfoSection

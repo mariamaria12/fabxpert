@@ -5,37 +5,38 @@ import {
   createActivitySchema,
   createEmployeeRole,
   createEmployeeRoleSchema,
+  createHoursCategory,
+  createHoursCategorySchema,
   deleteActivity,
   deleteEmployeeRole,
+  deleteHoursCategory,
   listActivities,
   listEmployeeRoles,
+  listHoursCategories,
+  reorderHoursCategories,
   updateActivity,
   updateActivitySchema,
   updateEmployeeRole,
   updateEmployeeRoleSchema,
-  ACTIVITY_HOURS_KINDS,
-  ACTIVITY_HOURS_KIND_LABELS,
+  updateHoursCategory,
+  updateHoursCategorySchema,
   WORK_PLACES,
   WORK_PLACE_LABELS,
   isActivityShownAt,
-  isTransitHoursKind,
   type ActivityDto,
-  type ActivityHoursKind,
   type WorkPlace,
   type CreateActivityInput,
   type CreateEmployeeRoleInput,
+  type CreateHoursCategoryInput,
   type EmployeeRoleDto,
+  type HoursCategoryDto,
   type UpdateActivityInput,
   type UpdateEmployeeRoleInput,
+  type UpdateHoursCategoryInput,
 } from '@fabxpert/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import {
-  ADMIN_TAB_ITEMS,
-  DEFAULT_ADMIN_TAB,
-  parseAdminTab,
-  type AdminTab,
-} from './adminTabs';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ADMIN_TAB_GROUPS, DEFAULT_ADMIN_TAB, parseAdminTab, type AdminTab } from './adminTabs';
 import { CommunicationTab } from './CommunicationTab';
 import { McpTab } from './McpTab';
 import { UsersTab } from './UsersTab';
@@ -109,33 +110,82 @@ const ACTIVITY_PLACES = {
   },
 } as const;
 
-/** Work, or the road to a site as a passenger or as the driver. */
-const ACTIVITY_HOURS_KIND = {
-  label: 'Felul orelor',
-  hint: 'Tranzitul e drumul spre și de la șantier. Orele de pasager și cele de șofer se țin separat.',
-  options: ACTIVITY_HOURS_KINDS.map((kind) => ({
-    id: kind,
-    label: ACTIVITY_HOURS_KIND_LABELS[kind],
-  })),
-  defaultId: 'WORK',
-  read: (item: ActivityDto) => item.hoursKind,
-  // Work is the usual case and says nothing. The row is narrow, so the badge
-  // keeps the one word that tells the two kinds of transit apart.
-  badge: (item: ActivityDto) =>
-    isTransitHoursKind(item.hoursKind)
-      ? {
-          label: item.hoursKind === 'TRANSIT_DRIVER' ? 'Șofer' : 'Pasager',
-          title: ACTIVITY_HOURS_KIND_LABELS[item.hoursKind],
-        }
-      : null,
-  // The road is logged on site and has no assemblies; the admin can still change both.
-  suggestOnPick: (id: string) =>
-    isTransitHoursKind(toActivityHoursKind(id)) ? { flag: false, choices: ['site'] } : null,
+const HOURS_CATEGORY_COPY = {
+  addLabel: 'Adaugă categorie',
+  namePlaceholder: 'Nume categorie',
+  activeLabel: 'Activă',
+  saveLabel: 'Salvează',
+  cancelLabel: 'Anulează',
+  formatDeleteConfirm: (name: string) => `Ștergi categoria „${name}"?`,
+  deleteYes: 'Da',
+  deleteNo: 'Nu',
+  createdToast: 'Categorie adăugată',
+  updatedToast: 'Categorie actualizată',
+  deletedToast: 'Categorie ștearsă',
+  duplicateNameError: 'Există deja o categorie cu acest nume.',
+  nameRequiredError: 'Numele este obligatoriu.',
 } as const;
 
-function toActivityHoursKind(id: string): ActivityHoursKind {
-  return ACTIVITY_HOURS_KINDS.find((kind) => kind === id) ?? 'WORK';
-}
+const HOURS_CATEGORY_INTRO = {
+  label: 'Categorii de ore',
+  text: 'Orele de pe o categorie se numără separat de lucrul obișnuit și nu devin ore suplimentare. Categoriile care completează norma o umplu în ordinea de aici.',
+} as const;
+
+const HOURS_CATEGORY_FILLS_NORM_FLAG = {
+  label: 'Completează norma zilei',
+  hint: 'Orele ei umplu ce lipsește până la norma zilei. Ce trece de normă nu devine ore suplimentare: se numără separat, pe categorie.',
+  badgeLabel: 'completează norma',
+  badgeIcon: <i className="ti ti-clock-check text-[12px]" aria-hidden="true" />,
+  read: (item: HoursCategoryDto) => item.fillsDailyNorm,
+} as const;
+
+const HOURS_CATEGORY_ORDER = {
+  read: (item: HoursCategoryDto) => item.sortOrder,
+  save: reorderHoursCategories,
+  moveUpLabel: 'Mută mai sus',
+  moveDownLabel: 'Mută mai jos',
+} as const;
+
+/** The picker's first option: ordinary work, which belongs to no category. */
+const NO_HOURS_CATEGORY = { id: '', label: 'Normală' } as const;
+
+const ACTIVITY_ADD_LABELS: Record<WorkPlace, string> = {
+  workshop: 'Adaugă activitate în hală',
+  site: 'Adaugă activitate pe șantier',
+  noProject: 'Adaugă activitate fără proiect',
+};
+
+/** One view per answer to "Unde lucrezi?", listing what the phone offers there. */
+const ACTIVITY_VIEWS = {
+  ariaLabel: 'Locul unde apare activitatea',
+  emptyText: 'Nicio activitate la acest loc.',
+  options: [
+    {
+      id: 'all',
+      label: 'Toate',
+      hint: 'Toate activitățile, oriunde apar.',
+      matches: () => true,
+    },
+    ...WORK_PLACES.map((place) => ({
+      id: place,
+      label: WORK_PLACE_LABELS[place],
+      hint: `Ce vede omul pe telefon când alege „${WORK_PLACE_LABELS[place]}”.`,
+      addLabel: ACTIVITY_ADD_LABELS[place],
+      matches: (item: ActivityDto) => isActivityShownAt(item, place),
+      createChoices: [place],
+      // The view already says this place, so the row names only the others.
+      summary: (item: ActivityDto) => {
+        const others = WORK_PLACES.filter(
+          (other) => other !== place && isActivityShownAt(item, other),
+        );
+        return others.length > 0
+          ? `și la ${others.map((other) => ACTIVITY_PLACE_SHORT_LABELS[other]).join(', ')}`
+          : null;
+      },
+    })),
+  ],
+  section: (item: ActivityDto) => (item.hoursCategoryId ? 'Ore numărate separat' : null),
+};
 
 function activityPlacesInput(choices: string[]) {
   return {
@@ -149,9 +199,7 @@ export default function AdminPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = parseAdminTab(searchParams.get('tab'));
-  const [activatedTabs, setActivatedTabs] = useState<Set<AdminTab>>(
-    () => new Set([activeTab]),
-  );
+  const [activatedTabs, setActivatedTabs] = useState<Set<AdminTab>>(() => new Set([activeTab]));
 
   useEffect(() => {
     setActivatedTabs((current) => {
@@ -163,6 +211,44 @@ export default function AdminPage() {
       return next;
     });
   }, [activeTab]);
+
+  const [hoursCategories, setHoursCategories] = useState<HoursCategoryDto[]>([]);
+
+  // The activity form picks from this list and the rows name their category,
+  // so it is read again whenever either tab is opened or the list changes.
+  const loadHoursCategories = useCallback(async () => {
+    try {
+      setHoursCategories(await listHoursCategories(true));
+    } catch {
+      // The activities still list without it; the picker then offers only "Normală".
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'activities' || activeTab === 'hoursCategories') {
+      void loadHoursCategories();
+    }
+  }, [activeTab, loadHoursCategories]);
+
+  const activityHoursCategory = useMemo(() => {
+    const nameById = new Map(hoursCategories.map((category) => [category.id, category.name]));
+    return {
+      label: 'Categorie de ore',
+      hint: 'Orele de pe o categorie se numără separat de cele normale.',
+      options: [
+        NO_HOURS_CATEGORY,
+        ...hoursCategories.map((category) => ({
+          id: category.id,
+          label: category.isActive ? category.name : `${category.name} (inactivă)`,
+        })),
+      ],
+      defaultId: NO_HOURS_CATEGORY.id,
+      read: (item: ActivityDto) => item.hoursCategoryId ?? NO_HOURS_CATEGORY.id,
+      // Ordinary work is the usual case and says nothing.
+      badge: (item: ActivityDto) =>
+        item.hoursCategoryId ? (nameById.get(item.hoursCategoryId) ?? null) : null,
+    };
+  }, [hoursCategories]);
 
   const setActiveTab = useCallback(
     (tab: AdminTab) => {
@@ -184,34 +270,57 @@ export default function AdminPage() {
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-text-muted">
           FABXPERT · ADMIN
         </p>
-        <h1 className="mt-1 hidden text-[22px] font-medium text-text-primary sm:block">Administrare</h1>
+        <h1 className="mt-1 hidden text-[22px] font-medium text-text-primary sm:block">
+          Administrare
+        </h1>
       </div>
 
       <div
         role="tablist"
         aria-label="Secțiuni administrare"
-        className="mt-6 flex flex-wrap gap-1 border-b border-border-subtle pb-px"
+        className="mt-6 flex flex-wrap gap-1 border-b border-border-subtle pb-px sm:gap-x-4 sm:gap-y-3"
       >
-        {ADMIN_TAB_ITEMS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-t-md px-3 py-2 text-sm transition-colors ${
-                isActive
-                  ? 'bg-accent/10 text-accent'
-                  : 'text-text-muted hover:bg-surface-raised hover:text-text-secondary'
-              }`}
+        {ADMIN_TAB_GROUPS.map((group, groupIndex) => (
+          <div
+            key={group.label}
+            role="presentation"
+            // On a phone the groups dissolve and the tabs wrap as one row.
+            className={`contents sm:block${
+              groupIndex === 0 ? '' : ' sm:border-l sm:border-border-subtle sm:pl-4'
+            }`}
+          >
+            {/* The name reaches screen readers through each tab's own label. */}
+            <p
+              aria-hidden="true"
+              className="mb-1 hidden px-3 text-[10px] font-semibold uppercase tracking-[0.09em] text-text-disabled sm:block"
             >
-              <i className={`ti ${tab.icon} text-base`} aria-hidden="true" />
-              {tab.label}
-            </button>
-          );
-        })}
+              {group.label}
+            </p>
+            <div role="presentation" className="contents sm:flex sm:gap-1">
+              {group.tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`${group.label}: ${tab.label}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-2 rounded-t-md px-3 py-2 text-sm transition-colors ${
+                      isActive
+                        ? 'bg-accent/10 text-accent'
+                        : 'text-text-muted hover:bg-surface-raised hover:text-text-secondary'
+                    }`}
+                  >
+                    <i className={`ti ${tab.icon} text-base`} aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="mt-6 min-h-0 flex-1">
@@ -267,7 +376,7 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
-                hoursKind: toActivityHoursKind(values.kind),
+                hoursCategoryId: values.kind || null,
                 ...activityPlacesInput(values.choices),
                 ...(values.color ? { color: values.color } : {}),
               })}
@@ -275,7 +384,7 @@ export default function AdminPage() {
                 name: values.name.trim(),
                 isActive: values.isActive,
                 tracksAssemblies: values.flag,
-                hoursKind: toActivityHoursKind(values.kind),
+                hoursCategoryId: values.kind || null,
                 ...activityPlacesInput(values.choices),
                 // "Fără culoare" on edit removes it, so it goes out as null.
                 color: values.color || null,
@@ -284,7 +393,38 @@ export default function AdminPage() {
               getDotColor={(item) => item.color ?? 'var(--color-border-subtle)'}
               flag={ACTIVITY_ASSEMBLY_FLAG}
               choiceGroup={ACTIVITY_PLACES}
-              kind={ACTIVITY_HOURS_KIND}
+              kind={activityHoursCategory}
+              views={ACTIVITY_VIEWS}
+            />
+          </div>
+        )}
+
+        {activatedTabs.has('hoursCategories') && (
+          <div hidden={activeTab !== 'hoursCategories'}>
+            <LookupManager<HoursCategoryDto, CreateHoursCategoryInput, UpdateHoursCategoryInput>
+              active={activeTab === 'hoursCategories'}
+              hasColor={false}
+              listItems={listHoursCategories}
+              createItem={createHoursCategory}
+              updateItem={updateHoursCategory}
+              deleteItem={deleteHoursCategory}
+              createSchema={createHoursCategorySchema}
+              updateSchema={updateHoursCategorySchema}
+              buildCreateInput={(values) => ({
+                name: values.name.trim(),
+                isActive: values.isActive,
+                fillsDailyNorm: values.flag,
+              })}
+              buildUpdateInput={(values) => ({
+                name: values.name.trim(),
+                isActive: values.isActive,
+                fillsDailyNorm: values.flag,
+              })}
+              copy={HOURS_CATEGORY_COPY}
+              flag={HOURS_CATEGORY_FILLS_NORM_FLAG}
+              order={HOURS_CATEGORY_ORDER}
+              intro={HOURS_CATEGORY_INTRO}
+              onChanged={() => void loadHoursCategories()}
             />
           </div>
         )}

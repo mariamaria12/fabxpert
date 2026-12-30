@@ -21,13 +21,7 @@ function parseTons(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function NormsTable({
-  report,
-  tons,
-}: {
-  report: ActivityNormsResponse;
-  tons: number | null;
-}) {
+function NormsTable({ report, tons }: { report: ActivityNormsResponse; tons: number | null }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] border-collapse text-sm">
@@ -40,9 +34,7 @@ function NormsTable({
             <th className="py-1.5 pr-2 text-right font-medium">Median</th>
             <th className="py-1.5 pr-2 text-right font-medium">Interval</th>
             {tons !== null && (
-              <th className="py-1.5 text-right font-medium">
-                Pentru {tonsFormat.format(tons)} t
-              </th>
+              <th className="py-1.5 text-right font-medium">Pentru {tonsFormat.format(tons)} t</th>
             )}
           </tr>
         </thead>
@@ -161,7 +153,7 @@ export function ActivityNormsView() {
             onClick={() => setMonths(option)}
             className={filterChipClassName(months === option)}
           >
-            Ultimele {option} luni
+            <span className="font-medium">Ultimele {option} luni</span>
           </button>
         ))}
       </div>
@@ -196,6 +188,14 @@ export function ActivityNormsView() {
 
           <SectionCard
             title="Normative pe activitate"
+            info={
+              <>
+                Normativul e totalul orelor împărțit la totalul tonelor pe care s-a lucrat pasul
+                respectiv. Medianul și intervalul arată cât de mult variază de la un proiect la
+                altul — un interval larg înseamnă că normativul nu ține loc de estimare pe proiectul
+                concret.
+              </>
+            }
             hint={formatRangeLabel(report.from, report.to)}
           >
             {report.activities.length === 0 ? (
@@ -205,10 +205,7 @@ export function ActivityNormsView() {
             ) : (
               <>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <label
-                    htmlFor="norms-tons"
-                    className="text-[11px] text-text-secondary"
-                  >
+                  <label htmlFor="norms-tons" className="text-[11px] text-text-secondary">
                     Estimare pentru
                   </label>
                   <input
@@ -224,22 +221,15 @@ export function ActivityNormsView() {
 
                 <NormsTable report={report} tons={tons} />
 
-                <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-                  Normativul e totalul orelor împărțit la totalul tonelor pe care s-a
-                  lucrat pasul respectiv. Medianul și intervalul arată cât de mult
-                  variază de la un proiect la altul — un interval larg înseamnă că
-                  normativul nu ține loc de estimare pe proiectul concret.
-                  {report.skippedWithoutWeight > 0 && (
-                    <>
-                      {' '}
-                      {report.skippedWithoutWeight}{' '}
-                      {report.skippedWithoutWeight === 1
-                        ? 'proiect finalizat nu are greutate și a rămas pe dinafară'
-                        : 'proiecte finalizate nu au greutate și au rămas pe dinafară'}
-                      .
-                    </>
-                  )}
-                </p>
+                {report.skippedWithoutWeight > 0 && (
+                  <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
+                    {report.skippedWithoutWeight}{' '}
+                    {report.skippedWithoutWeight === 1
+                      ? 'proiect finalizat nu are greutate și a rămas pe dinafară'
+                      : 'proiecte finalizate nu au greutate și au rămas pe dinafară'}
+                    .
+                  </p>
+                )}
               </>
             )}
           </SectionCard>

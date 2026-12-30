@@ -3,6 +3,7 @@
 import {
   accountingDocumentLines,
   formatOvertimeHours,
+  hoursCategoryColumns,
   type AccountingTimesheetResponse,
 } from '@fabxpert/shared';
 import { useEffect } from 'react';
@@ -89,6 +90,7 @@ export function AccountingPreviewModal({
   });
   const gaps = report.totals.missingDays;
   const lines = accountingDocumentLines(report.lines);
+  const categoryColumns = hoursCategoryColumns(report.hoursCategories);
   const overtimeMinutes = lines.reduce((total, line) => total + line.overtimeMinutes, 0);
 
   const headCell = 'sticky top-0 z-10 border-b border-border bg-surface px-1 py-1.5 text-center';
@@ -168,6 +170,7 @@ export function AccountingPreviewModal({
                 'Sâmbete',
                 'Ore sâmbătă',
                 'Ore duminică',
+                ...categoryColumns.map((column) => column.header),
                 'Ore extra',
               ].map((header) => (
                 <th
@@ -244,6 +247,14 @@ export function AccountingPreviewModal({
                   <td className={`${dayCell} px-2 tabular-nums text-text-secondary`}>
                     {formatWeekendHours(line.sundayMinutes)}
                   </td>
+                  {categoryColumns.map((column) => (
+                    <td
+                      key={column.key}
+                      className={`${dayCell} px-2 tabular-nums text-text-secondary`}
+                    >
+                      {formatWeekendHours(column.minutes(line.hoursCategories))}
+                    </td>
+                  ))}
                   <td
                     className={`${dayCell} px-2 tabular-nums ${line.overtimeMinutes > 0 ? 'text-warning-text' : 'text-text-muted'}`}
                   >

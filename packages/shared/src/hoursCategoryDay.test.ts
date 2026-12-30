@@ -1,9 +1,52 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { overtimeBalanceMinutes, weekendMinutes } from './overtime';
-import { splitTransitDay, type TransitDay } from './transitHours';
+import { splitDayByHoursCategory } from './hoursCategoryDay';
 
 const HOUR = 60;
+
+// The two categories every installation starts with: both fill the norm, the
+// driver first.
+const DRIVER = { categoryId: 'driver', fillsDailyNorm: true, sortOrder: 1 };
+const PASSENGER = { categoryId: 'passenger', fillsDailyNorm: true, sortOrder: 2 };
+
+type TransitDay = {
+  workMinutes: number;
+  passengerMinutes: number;
+  driverMinutes: number;
+  leaveMinutes?: number;
+  isWorkingDay?: boolean;
+};
+
+/** A day with the two transit categories, split and read back by name. */
+function splitTransitDay(day: TransitDay, dailyWorkMinutes?: number) {
+  const split = splitDayByHoursCategory(
+    {
+      workMinutes: day.workMinutes,
+      leaveMinutes: day.leaveMinutes,
+      isWorkingDay: day.isWorkingDay,
+      // Given passenger first, so the order has to come from `sortOrder`.
+      categories: [
+        { ...PASSENGER, minutes: day.passengerMinutes },
+        { ...DRIVER, minutes: day.driverMinutes },
+      ],
+    },
+    dailyWorkMinutes,
+  );
+  const read = (categoryId: string) => {
+    const category = split.categories.find((entry) => entry.categoryId === categoryId);
+    assert.ok(category);
+    return category;
+  };
+
+  return {
+    countedMinutes: split.countedMinutes,
+    passengerInNormMinutes: read('passenger').inNormMinutes,
+    passengerOverNormMinutes: read('passenger').outsideNormMinutes,
+    driverInNormMinutes: read('driver').inNormMinutes,
+    driverOverNormMinutes: read('driver').outsideNormMinutes,
+  };
+}
 
 /**
  * A day read the way the beneficiary's table reads it: what filled the norm,
@@ -203,4 +246,42 @@ test('approved leave takes its share of the norm before transit does', () => {
 
   assert.equal(split.driverInNormMinutes, 1 * HOUR);
   assert.equal(split.driverOverNormMinutes, 2 * HOUR);
+});
+
+// What the list of categories adds to the beneficiary's rules.
+
+test('the order of the list decides who fills the norm first', () => {
+  const split = splitDayByHoursCategory({
+    workMinutes: 6 * HOUR,
+    categories: [
+      { categoryId: 'first', fillsDailyNorm: true, sortOrder: 1, minutes: 2 * HOUR },
+      { categoryId: 'second', fillsDailyNorm: true, sortOrder: 2, minutes: 2 * HOUR },
+    ],
+  });
+
+  assert.deepEqual(split.categories, [
+    { categoryId: 'first', inNormMinutes: 2 * HOUR, outsideNormMinutes: 0 },
+    { categoryId: 'second', inNormMinutes: 1 * HOUR, outsideNormMinutes: 1 * HOUR },
+  ]);
+});
+
+test('a category that does not fill the norm stays outside it whole', () => {
+  const split = splitDayByHoursCategory({
+    workMinutes: 6 * HOUR,
+    categories: [{ categoryId: 'apart', fillsDailyNorm: false, sortOrder: 1, minutes: 2 * HOUR }],
+  });
+
+  assert.deepEqual(split.categories, [
+    { categoryId: 'apart', inNormMinutes: 0, outsideNormMinutes: 2 * HOUR },
+  ]);
+  // The day is still 3 h short: those hours did not fill it.
+  assert.equal(split.countedMinutes, 6 * HOUR);
+  assert.equal(overtimeBalanceMinutes([{ loggedMinutes: split.countedMinutes }]), -3 * HOUR);
+});
+
+test('a day with no category hours counts its work as it is', () => {
+  const split = splitDayByHoursCategory({ workMinutes: 11 * HOUR, categories: [] });
+
+  assert.equal(split.countedMinutes, 11 * HOUR);
+  assert.deepEqual(split.categories, []);
 });

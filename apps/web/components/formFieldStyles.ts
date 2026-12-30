@@ -6,6 +6,10 @@ export const FORM_FIELD_CLASS =
 export const FORM_COMBO_INPUT_CLASS =
   'w-full min-h-[42px] rounded-md border border-border bg-surface-raised py-2.5 pl-3 pr-10 text-sm text-text-primary placeholder:text-text-muted transition-colors hover:border-text-muted/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60';
 
+/** Same box as the selects beside it, with room for the search icon. */
+export const FORM_SEARCH_INPUT_CLASS =
+  'w-full min-h-[42px] rounded-md border border-border bg-surface-raised py-2.5 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted transition-colors hover:border-text-muted/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60';
+
 export const FORM_SELECT_CLASS = `${FORM_FIELD_CLASS} appearance-none pr-9`;
 
 export const FORM_DROPDOWN_CLASS =

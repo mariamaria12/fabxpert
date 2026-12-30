@@ -4,6 +4,8 @@ import {
   listOvertimeBalances,
   formatOvertimeBalance,
   formatOvertimeHours,
+  hoursCategoryColumns,
+  type HoursCategoryColumnSource,
   type OvertimeBalanceRowDto,
 } from '@fabxpert/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -51,6 +53,7 @@ function formatUpdatedAt(date: Date): string {
 export function OvertimeBalancesTab({ active }: OvertimeBalancesTabProps) {
   const [month, setMonth] = useState(currentMonth);
   const [rows, setRows] = useState<OvertimeBalanceRowDto[]>([]);
+  const [hoursCategories, setHoursCategories] = useState<HoursCategoryColumnSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -69,6 +72,7 @@ export function OvertimeBalancesTab({ active }: OvertimeBalancesTabProps) {
       const response = await listOvertimeBalances(month);
       if (seq === loadSeqRef.current) {
         setRows(response.rows);
+        setHoursCategories(response.hoursCategories);
       }
     } catch (caught) {
       if (seq === loadSeqRef.current) {
@@ -161,6 +165,15 @@ export function OvertimeBalancesTab({ active }: OvertimeBalancesTabProps) {
       className: 'text-right tabular-nums text-text-secondary',
       render: (row) => formatWeekendHours(row.balance.sundayMinutes),
     },
+    ...hoursCategoryColumns(hoursCategories).map(
+      (column): DataTableColumn<OvertimeBalanceRowDto> => ({
+        key: column.key,
+        header: column.header,
+        width: '130px',
+        className: 'text-right tabular-nums text-text-secondary',
+        render: (row) => formatWeekendHours(column.minutes(row.balance.hoursCategories)),
+      }),
+    ),
     {
       key: 'paid',
       header: 'Aprobate la plată',

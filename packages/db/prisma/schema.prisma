@@ -33,16 +33,6 @@ enum ProjectStatus {
   SUSPENDAT // On Hold
 }
 
-/// What an activity's hours are: work, or the road to and from a site, as a
-/// passenger or as the driver. The rule for a day's transit is `splitTransitDay`
-/// in the shared package; the overtime balance does not apply it yet. The app
-/// only counts hours: what each kind is paid is decided outside it.
-enum ActivityHoursKind {
-  WORK
-  TRANSIT_PASSENGER
-  TRANSIT_DRIVER
-}
-
 enum LeaveType {
   ODIHNA // Annual leave — consumes annualLeaveDays balance when approved
   MEDICAL // Medical leave — does not affect balance
@@ -136,6 +126,33 @@ model EmployeeRole {
 }
 
 // ---------------------------------------------------------------------------
+// HoursCategory
+// ---------------------------------------------------------------------------
+
+/// Hours counted apart from ordinary work — the road to a site as the driver,
+/// or as a passenger. The admin keeps the list; an activity points at one.
+/// The rule for a day is `splitDayByHoursCategory` in the shared package; the
+/// overtime balance does not apply it yet. The app only counts hours: what a
+/// category is paid is decided outside it.
+model HoursCategory {
+  id             String    @id @default(uuid())
+  name           String    @unique
+  isActive       Boolean   @default(true)
+  /// Its hours fill what work left open up to the day's norm, and never become
+  /// overtime. Off, all of its hours stay outside the norm.
+  fillsDailyNorm Boolean   @default(false)
+  /// The order of the list, and of who fills the norm first: lower goes first.
+  sortOrder      Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  activities Activity[]
+
+  @@map("hours_categories")
+}
+
+// ---------------------------------------------------------------------------
 // Activity
 // Admin-managed lookup table for work activities (e.g. "Sudare", "Vopsire").
 // Not an enum — rows are managed at runtime, not compile-time.
@@ -157,9 +174,10 @@ model Activity {
   showInWorkshop     Boolean @default(true)
   showOnSite         Boolean @default(false)
   showWithoutProject Boolean @default(false)
-  /// Work, or the road to and from a site. Read from the activity, never from
-  /// its name, so the rows can be renamed and more of a kind can be added.
-  hoursKind          ActivityHoursKind @default(WORK)
+  /// The category its hours are counted under, apart from ordinary work. Null
+  /// is ordinary work.
+  hoursCategoryId    String?
+  hoursCategory      HoursCategory? @relation(fields: [hoursCategoryId], references: [id], onDelete: SetNull)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
@@ -172,6 +190,7 @@ model Activity {
 
   untrackedOnProjects ProjectUntrackedActivity[]
 
+  @@index([hoursCategoryId])
   @@map("activities")
 }
 

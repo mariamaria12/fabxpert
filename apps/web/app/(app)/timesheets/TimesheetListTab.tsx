@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiltersToggle } from '@/components/FiltersToggle';
 import { MobileHeaderAction } from '@/components/MobileHeaderAction';
+import { SearchField } from '@/components/SearchField';
 import { PeriodFilter } from '@/components/PeriodFilter';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/SearchableSelect';
 import { TimesheetFormPanel } from './TimesheetFormPanel';
@@ -43,7 +44,6 @@ import { useViewPreference } from '@/hooks/useViewPreference';
 import { PanouActivityProgressBar } from '@/app/(app)/panou/PanouActivityProgressBar';
 import { formatPersonName, PersonName } from '@/components/PersonAvatar';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 import {
@@ -69,9 +69,6 @@ function formatUpdatedAt(date: Date): string {
 }
 
 // Same box as the project combobox beside it, so the two filters match.
-const searchInputClassName =
-  'w-full min-h-[42px] rounded-md border border-border bg-surface-raised px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors hover:border-text-muted/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
-
 type PanelState =
   | { open: false }
   | { open: true; mode: 'create'; timesheet: null }
@@ -108,7 +105,6 @@ export function TimesheetListTab() {
   // A report's "Pe om" row opens the list on one person, project and date range.
   const [link] = useState(() => readTimesheetListLink(searchParams));
   const { showToast } = useToast();
-  const searchAutofill = useSearchAutofillProps();
   const isMobile = useIsMobile();
   // Folded on phones, unless a link just set filters worth seeing.
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(
@@ -825,7 +821,7 @@ export function TimesheetListTab() {
         {/* The calendar walks month by month on its own. */}
         {view === 'table' ? <PeriodFilter value={period} onChange={setPeriod} /> : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 md:items-end">
           {isMobile && (
             <FiltersToggle
               open={mobileFiltersOpen}
@@ -836,22 +832,19 @@ export function TimesheetListTab() {
               Phones stack them under the toggle row, only while it is open. */}
           {(!isMobile || mobileFiltersOpen) && (
             <div className="order-last grid w-full gap-3 md:order-none md:w-auto md:min-w-0 md:max-w-5xl md:flex-1 md:grid-cols-3">
-              <input
-                type="search"
+              <SearchField
+                id="timesheet-person-search"
+                label="Persoană"
                 value={searchInput}
-                onChange={(event) => {
-                  setSearchInput(event.target.value);
+                onChange={(next) => {
+                  setSearchInput(next);
                   setLinkedPersonId(null);
                 }}
-                placeholder="Caută după persoană..."
-                aria-label="Caută după persoană"
-                className={searchInputClassName}
-                {...searchAutofill}
+                placeholder="Caută după persoană…"
               />
               <SearchableSelect
                 id="timesheet-project-filter"
                 label="Proiect"
-                hideLabel
                 placeholder="Toate proiectele"
                 emptyMessage={projectOptions ? 'Niciun proiect găsit.' : 'Se încarcă proiectele…'}
                 value={projectId}
@@ -862,7 +855,6 @@ export function TimesheetListTab() {
               <SearchableSelect
                 id="timesheet-activity-filter"
                 label="Activitate"
-                hideLabel
                 placeholder="Toate activitățile"
                 emptyMessage={
                   activityOptions ? 'Nicio activitate găsită.' : 'Se încarcă activitățile…'

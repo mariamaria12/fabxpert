@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { ACTIVITY_HOURS_KINDS, type ActivityHoursKind } from '../activityHoursKind';
 
 const hexColorSchema = z
   .string()
@@ -14,8 +13,8 @@ export const createActivitySchema = z.object({
   showInWorkshop: z.boolean().optional(),
   showOnSite: z.boolean().optional(),
   showWithoutProject: z.boolean().optional(),
-  /** Work or transit; see ActivityHoursKind. New activities are work. */
-  hoursKind: z.enum(ACTIVITY_HOURS_KINDS).optional(),
+  /** The hours category it is counted under; null is ordinary work, as on a new activity. */
+  hoursCategoryId: z.string().trim().min(1).nullable().optional(),
 });
 
 export const updateActivitySchema = createActivitySchema
@@ -46,8 +45,8 @@ export type ActivityDto = {
   showOnSite: boolean;
   /** Offered for work that belongs to no project. */
   showWithoutProject: boolean;
-  /** How its hours are counted for the day: work, or the road to a site. */
-  hoursKind: ActivityHoursKind;
+  /** The hours category it is counted under, or null for ordinary work. */
+  hoursCategoryId: string | null;
   createdAt: string;
   updatedAt: string;
 };

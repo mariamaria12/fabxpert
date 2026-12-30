@@ -13,6 +13,10 @@
       "types": "./dist/dto/company.dto.d.ts",
       "default": "./dist/dto/company.dto.js"
     },
+    "./dto/hours-category.dto": {
+      "types": "./dist/dto/hours-category.dto.d.ts",
+      "default": "./dist/dto/hours-category.dto.js"
+    },
     "./dto/project.dto": {
       "types": "./dist/dto/project.dto.d.ts",
       "default": "./dist/dto/project.dto.js"
@@ -108,6 +112,14 @@
     "./workDate": {
       "types": "./dist/workDate.d.ts",
       "default": "./dist/workDate.js"
+    },
+    "./hoursCategoryDay": {
+      "types": "./dist/hoursCategoryDay.d.ts",
+      "default": "./dist/hoursCategoryDay.js"
+    },
+    "./hoursCategoryColumns": {
+      "types": "./dist/hoursCategoryColumns.d.ts",
+      "default": "./dist/hoursCategoryColumns.js"
     },
     "./accountingDocument": {
       "types": "./dist/accountingDocument.d.ts",

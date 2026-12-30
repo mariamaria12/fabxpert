@@ -2,6 +2,7 @@
 
 import type { ActivityDto } from '@fabxpert/shared';
 import { FORM_LABEL_CLASS } from '@/components/formFieldStyles';
+import { InfoNote } from '@/components/InfoNote';
 
 interface TrackedActivitiesFieldProps {
   /** Activities flagged as tracking assemblies — the project's default set. */
@@ -37,7 +38,13 @@ export function TrackedActivitiesField({
 
   return (
     <div>
-      <span className={FORM_LABEL_CLASS}>Activități cu ansamble</span>
+      <div className="flex items-start gap-1.5">
+        <span className={FORM_LABEL_CLASS}>Activități cu ansamble</span>
+        <InfoNote label="Activități cu ansamble">
+          Pe activitățile debifate se pontează doar ore, fără ansamble, și nu intră în calculul
+          progresului.
+        </InfoNote>
+      </div>
       {loading ? (
         <p className="text-sm text-text-muted">…</p>
       ) : activities.length === 0 ? (
@@ -76,10 +83,6 @@ export function TrackedActivitiesField({
           })}
         </ul>
       )}
-      <p className="mt-1.5 text-xs text-text-muted">
-        Pe activitățile debifate se pontează doar ore, fără ansamble, și nu intră în calculul
-        progresului.
-      </p>
     </div>
   );
 }

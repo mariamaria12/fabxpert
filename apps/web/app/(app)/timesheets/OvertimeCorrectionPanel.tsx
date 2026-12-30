@@ -13,6 +13,7 @@ import {
 } from '@fabxpert/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
+import { InfoNote } from '@/components/InfoNote';
 import { TextField } from '@/components/TextField';
 import { FORM_FIELD_CLASS, FORM_LABEL_CLASS } from '@/components/formFieldStyles';
 import { useBusinessAutofillProps } from '@/components/inputAutofill';
@@ -303,6 +304,14 @@ export function OvertimeCorrectionPanel({
               <TextField
                 id="overtimeBalance"
                 label="Sold nou (ore)"
+                info={
+                  <>
+                    0 șterge tot soldul, un număr negativ e o datorie (de exemplu -4). Valoarea
+                    înlocuiește tot ce era până azi, inclusiv o lună încă neaprobată, care nu se mai
+                    plătește. Orele pontate de azi încolo se adaugă peste.
+                    {showWeekend ? ' Lasă gol dacă schimbi doar orele de weekend.' : ''}
+                  </>
+                }
                 inputMode="text"
                 placeholder="0"
                 value={value}
@@ -313,21 +322,21 @@ export function OvertimeCorrectionPanel({
                   setError(null);
                 }}
               />
-              <p className="mt-1 text-xs text-text-muted">
-                0 șterge tot soldul, un număr negativ e o datorie (de exemplu -4). Valoarea
-                înlocuiește tot ce era până azi, inclusiv o lună încă neaprobată, care nu se mai
-                plătește. Orele pontate de azi încolo se adaugă peste.
-                {showWeekend ? ' Lasă gol dacă schimbi doar orele de weekend.' : ''}
-              </p>
             </div>
           </>
         ) : null}
 
         {showWeekend ? (
           <div className="rounded-md border border-border-subtle px-4 py-3">
-            <p className="text-sm font-medium text-text-primary">
-              Ore de weekend — {formatMonthLabel(month).toLowerCase()}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-medium text-text-primary">
+                Ore de weekend — {formatMonthLabel(month).toLowerCase()}
+              </p>
+              <InfoNote label="Ore de weekend">
+                Valoarea înlocuiește totalul lunii în coloanele de ore și în documentul pentru
+                contabilitate; pontajele rămân neschimbate.
+              </InfoNote>
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <TextField
                 id="overtimeSaturdayHours"
@@ -359,9 +368,7 @@ export function OvertimeCorrectionPanel({
             ) : null}
             <p className="mt-2 text-xs text-text-muted">
               Pontate: {formatOvertimeHours(balance.loggedSaturdayMinutes ?? 0)} sâmbăta și de
-              sărbători, {formatOvertimeHours(balance.loggedSundayMinutes ?? 0)} duminica. Valoarea
-              înlocuiește totalul lunii în coloanele de ore și în documentul pentru contabilitate;
-              pontajele rămân neschimbate.
+              sărbători, {formatOvertimeHours(balance.loggedSundayMinutes ?? 0)} duminica.
             </p>
             {balance.weekendCorrection ? (
               <div className="mt-3 border-t border-border-subtle pt-3">

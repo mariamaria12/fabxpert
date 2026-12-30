@@ -19,13 +19,15 @@ type OfferedProject = {
   isOnSite: boolean;
 };
 
-describe('Site projects and the kind of an activity\'s hours (e2e)', () => {
+describe('Site projects and the hours category of an activity (e2e)', () => {
   let app: INestApplication;
   let adminCookie: string;
   let employee2Cookie: string;
   let siteProjectId: string;
   let internalId: string;
   let driverActivityId: string;
+  let driverCategoryId: string;
+  let passengerCategoryId: string;
 
   const offeredTo = async (cookie: string): Promise<OfferedProject[]> =>
     (
@@ -67,24 +69,41 @@ describe('Site projects and the kind of an activity\'s hours (e2e)', () => {
       })
       .expect(201);
     internalId = internal.body.id;
+
+    // The two categories the migration starts every installation with.
+    const categories = (
+      await request(app.getHttpServer())
+        .get('/hours-categories')
+        .set(authHeader(adminCookie))
+        .expect(200)
+    ).body as { id: string; name: string }[];
+    const idOf = (name: string) => {
+      const category = categories.find((entry) => entry.name === name);
+      if (!category) {
+        throw new Error(`Hours category "${name}" is missing`);
+      }
+      return category.id;
+    };
+    driverCategoryId = idOf('Tranzit șofer');
+    passengerCategoryId = idOf('Tranzit pasager');
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  describe('the kind of an activity\'s hours', () => {
-    it('is work unless the activity says otherwise', async () => {
+  describe('the hours category of an activity', () => {
+    it('is ordinary work unless the activity says otherwise', async () => {
       const created = await request(app.getHttpServer())
         .post('/activities')
         .set(authHeader(adminCookie))
         .send({ name: 'E2E Mounting', showOnSite: true })
         .expect(201);
 
-      expect(created.body.hoursKind).toBe('WORK');
+      expect(created.body.hoursCategoryId).toBeNull();
     });
 
-    it('keeps a transit kind and lets it be changed', async () => {
+    it('keeps a category and lets it be changed', async () => {
       const created = await request(app.getHttpServer())
         .post('/activities')
         .set(authHeader(adminCookie))
@@ -92,42 +111,60 @@ describe('Site projects and the kind of an activity\'s hours (e2e)', () => {
           name: 'E2E Driver In Transit',
           showInWorkshop: false,
           showOnSite: true,
-          hoursKind: 'TRANSIT_DRIVER',
+          hoursCategoryId: driverCategoryId,
         })
         .expect(201);
       driverActivityId = created.body.id;
-      expect(created.body.hoursKind).toBe('TRANSIT_DRIVER');
+      expect(created.body.hoursCategoryId).toBe(driverCategoryId);
 
       const updated = await request(app.getHttpServer())
         .patch(`/activities/${driverActivityId}`)
         .set(authHeader(adminCookie))
-        .send({ hoursKind: 'TRANSIT_PASSENGER' })
+        .send({ hoursCategoryId: passengerCategoryId })
         .expect(200);
-      expect(updated.body.hoursKind).toBe('TRANSIT_PASSENGER');
+      expect(updated.body.hoursCategoryId).toBe(passengerCategoryId);
 
-      // An edit that says nothing about the kind leaves it alone.
+      // An edit that says nothing about the category leaves it alone.
       const renamed = await request(app.getHttpServer())
         .patch(`/activities/${driverActivityId}`)
         .set(authHeader(adminCookie))
         .send({ name: 'E2E Passenger In Transit' })
         .expect(200);
-      expect(renamed.body.hoursKind).toBe('TRANSIT_PASSENGER');
+      expect(renamed.body.hoursCategoryId).toBe(passengerCategoryId);
 
       const listed = await request(app.getHttpServer())
         .get('/activities')
         .set(authHeader(employee2Cookie))
         .expect(200);
-      const row = (listed.body as { id: string; hoursKind: string }[]).find(
+      const row = (listed.body as { id: string; hoursCategoryId: string | null }[]).find(
         (activity) => activity.id === driverActivityId,
       );
-      expect(row?.hoursKind).toBe('TRANSIT_PASSENGER');
+      expect(row?.hoursCategoryId).toBe(passengerCategoryId);
     });
 
-    it('refuses a kind it does not know', async () => {
+    it('goes back to ordinary work when the category is cleared', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/activities')
+        .set(authHeader(adminCookie))
+        .send({ name: 'E2E Once In Transit', hoursCategoryId: driverCategoryId })
+        .expect(201);
+
+      const cleared = await request(app.getHttpServer())
+        .patch(`/activities/${created.body.id}`)
+        .set(authHeader(adminCookie))
+        .send({ hoursCategoryId: null })
+        .expect(200);
+      expect(cleared.body.hoursCategoryId).toBeNull();
+    });
+
+    it('refuses a category that does not exist', async () => {
       await request(app.getHttpServer())
         .post('/activities')
         .set(authHeader(adminCookie))
-        .send({ name: 'E2E Unknown Kind', hoursKind: 'TRANSIT_PILOT' })
+        .send({
+          name: 'E2E Unknown Category',
+          hoursCategoryId: '00000000-0000-4000-8000-00000000dead',
+        })
         .expect(400);
     });
   });

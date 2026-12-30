@@ -10,6 +10,7 @@ import { AuthGuard } from './auth/guards/auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { CompanyModule } from './company/company.module';
 import { EmployeeRoleModule } from './employee-role/employee-role.module';
+import { HoursCategoryModule } from './hours-category/hours-category.module';
 import { PersonModule } from './person/person.module';
 import { ProjectModule } from './project/project.module';
 import { ReportsModule } from './reports/reports.module';
@@ -32,6 +33,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ActivityModule,
     AssemblyModule,
     EmployeeRoleModule,
+    HoursCategoryModule,
     PersonModule,
     ProjectModule,
     UserModule,

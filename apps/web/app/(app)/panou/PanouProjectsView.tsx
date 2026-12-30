@@ -33,11 +33,9 @@ import {
 import { FinisajBadge } from '@/components/FinisajBadge';
 import { ProjectComplexityBadge } from '@/components/ProjectComplexityBadge';
 import { Pagination } from '@/components/Pagination';
-import {
-  ProjectListFilters,
-  projectSearchInputClassName,
-} from '@/components/ProjectListFilters';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
+import { ListFilters } from '@/components/ListFilters';
+import { ProjectListFilters } from '@/components/ProjectListFilters';
+import { SearchField } from '@/components/SearchField';
 import {
   TABLE_DETAILS_VIEW_IDS,
   TABLE_DETAILS_VIEWS,
@@ -337,7 +335,6 @@ const ProjectTableSection = forwardRef<
   ref,
 ) {
   const { returnPoint } = usePanouDashboard();
-  const searchAutofill = useSearchAutofillProps();
   // Back from the pontaje: the row that was open, on the page it was on.
   const returnProjectId = returnPoint?.source === statusGroup ? returnPoint.projectId : null;
   const [page, setPage] = useState(returnProjectId ? (returnPoint?.page ?? 1) : 1);
@@ -546,20 +543,17 @@ const ProjectTableSection = forwardRef<
 
   return (
     <div>
-      {/* Full filters on the in-progress table (collapsed on phones by the
-          component itself); the completed table gets only the search field. */}
+      {/* Full filters on the in-progress table; the completed one gets only the
+          search field. Both collapse on phones. */}
       {statusGroup === 'completed' && (
-        <div className="mt-3 max-w-md">
-          <input
-            type="search"
+        <ListFilters className="mt-3 max-w-md">
+          <SearchField
+            id="panou-completed-search"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Caută după denumire, cod sau client..."
-            aria-label="Caută în proiectele finalizate"
-            className={projectSearchInputClassName}
-            {...searchAutofill}
+            onChange={setSearchInput}
+            placeholder="Caută după denumire, cod sau client…"
           />
-        </div>
+        </ListFilters>
       )}
       {statusGroup === 'in_progress' && (
         <ProjectListFilters

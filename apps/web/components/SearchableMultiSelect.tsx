@@ -21,6 +21,7 @@ import {
   FORM_LABEL_CLASS,
   formDropdownOptionClass,
 } from './formFieldStyles';
+import { InfoNote } from '@/components/InfoNote';
 import { matchesSearchText } from '@/utils/searchText';
 import type { SearchableSelectOption } from './SearchableSelect';
 import { contrastTextOnHex } from './roleColors';
@@ -34,7 +35,8 @@ export interface SearchableMultiSelectProps {
   onChange: (values: string[]) => void;
   placeholder?: string;
   emptyMessage?: string;
-  helperText?: string;
+  /** Explanation of the field, in a note beside the label. */
+  info?: string;
   disabled?: boolean;
   error?: string;
   /** Renders a "select every option" action at the top of the dropdown. */
@@ -49,7 +51,7 @@ export function SearchableMultiSelect({
   onChange,
   placeholder = 'Caută funcție…',
   emptyMessage = 'Nicio funcție găsită.',
-  helperText,
+  info,
   disabled = false,
   error,
   selectAllLabel,
@@ -302,9 +304,12 @@ export function SearchableMultiSelect({
 
   return (
     <div>
-      <label id={`${id}-label`} htmlFor={id} className={FORM_LABEL_CLASS}>
-        {label}
-      </label>
+      <div className="flex items-start gap-1.5">
+        <label id={`${id}-label`} htmlFor={id} className={FORM_LABEL_CLASS}>
+          {label}
+        </label>
+        {info && <InfoNote label={label}>{info}</InfoNote>}
+      </div>
 
       <div ref={fieldRef} className="relative">
         <div
@@ -396,7 +401,6 @@ export function SearchableMultiSelect({
         />
       </div>
 
-      {helperText && <p className="mt-1.5 text-xs text-text-muted">{helperText}</p>}
       {error && (
         <p role="alert" className="mt-1 text-xs text-danger">
           {error}

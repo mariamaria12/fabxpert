@@ -145,7 +145,7 @@ export const PanouPinnedProjectsSection = forwardRef<
 >(function PanouPinnedProjectsSection({ onProjectUnpinned, onProjectUpdated, onOpenReport }, ref) {
   const { showToast } = useToast();
   const [projects, setProjects] = useState<PinnedProjectSummaryRow[]>([]);
-  // Driven by the panou toolbar's "Gata de execuție" chips. The toolbar period
+  // Driven by the panou toolbar's "Gata de execuție" filter. The toolbar period
   // deliberately doesn't apply here — pinned cards show all-time project totals.
   const { readyForExecution, returnPoint } = usePanouDashboard();
   // Back from the pontaje: the card that was open opens again.

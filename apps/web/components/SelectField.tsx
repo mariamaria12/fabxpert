@@ -16,12 +16,19 @@ import {
   type DropdownPlacement,
 } from './dropdownPlacement';
 import {
+  FILTER_ACTIVE_CLASS,
+  FILTER_CONTROL_HEIGHT_CLASS,
+  FILTER_FOCUS_CLASS,
+} from './filters/filterControlStyles';
+import {
   FORM_DROPDOWN_CLASS,
   FORM_LABEL_CLASS,
   FORM_SELECT_CLASS,
   formDropdownOptionClass,
 } from './formFieldStyles';
 import { getBusinessInputAutofillProps } from './inputAutofill';
+
+const TOOLBAR_LIST_MIN_WIDTH_PX = 160;
 
 export interface SelectFieldOption {
   id: string;
@@ -39,6 +46,8 @@ export interface SelectFieldProps {
   required?: boolean;
   disabled?: boolean;
   error?: string;
+  /** Compact, with the label beside it, for a filter toolbar; `-active` while it narrows the list. */
+  variant?: 'field' | 'toolbar' | 'toolbar-active';
 }
 
 export function SelectField({
@@ -52,7 +61,9 @@ export function SelectField({
   required = false,
   disabled = false,
   error,
+  variant = 'field',
 }: SelectFieldProps) {
+  const isToolbar = variant !== 'field';
   const listboxId = useId();
   const autofillTrapId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -84,8 +95,19 @@ export function SelectField({
       return;
     }
 
-    setDropdownStyle(computeDropdownPlacement(triggerRef.current));
-  }, []);
+    // Hidden by a layout change, e.g. a phone being folded: nothing to hang the list from.
+    if (triggerRef.current.offsetParent === null) {
+      setIsOpen(false);
+      return;
+    }
+
+    const placement = computeDropdownPlacement(triggerRef.current);
+    // A compact trigger is narrower than its options: the list hangs from its right edge.
+    const width = isToolbar
+      ? Math.max(placement.width, TOOLBAR_LIST_MIN_WIDTH_PX)
+      : placement.width;
+    setDropdownStyle({ ...placement, width, left: placement.left + placement.width - width });
+  }, [isToolbar]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -250,8 +272,14 @@ export function SelectField({
       : null;
 
   return (
-    <div ref={containerRef}>
-      <label id={`${id}-label`} htmlFor={id} className={FORM_LABEL_CLASS}>
+    <div ref={containerRef} className={isToolbar ? 'flex items-center gap-2' : undefined}>
+      <label
+        id={`${id}-label`}
+        htmlFor={id}
+        className={
+          isToolbar ? 'whitespace-nowrap text-xs text-text-secondary' : FORM_LABEL_CLASS
+        }
+      >
         {label}
         {required && <span className="text-danger"> *</span>}
       </label>
@@ -269,8 +297,14 @@ export function SelectField({
           disabled={disabled}
           onClick={() => (isOpen ? closeDropdown() : openDropdown())}
           onKeyDown={handleKeyDown}
-          className={`${FORM_SELECT_CLASS} text-left disabled:cursor-not-allowed disabled:opacity-60 ${
-            displayMuted ? 'text-text-muted' : 'text-text-primary'
+          className={`text-left disabled:cursor-not-allowed disabled:opacity-60 ${
+            isToolbar
+              ? `w-20 rounded-md border pl-2.5 pr-7 text-xs font-medium transition-colors ${FILTER_CONTROL_HEIGHT_CLASS} ${FILTER_FOCUS_CLASS} ${
+                  variant === 'toolbar-active'
+                    ? FILTER_ACTIVE_CLASS
+                    : 'border-border bg-transparent text-text-secondary hover:text-text-primary'
+                }`
+              : `${FORM_SELECT_CLASS} ${displayMuted ? 'text-text-muted' : 'text-text-primary'}`
           }`}
         >
           {displayLabel}

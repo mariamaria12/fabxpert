@@ -40,9 +40,7 @@ function LabelledBar({
     <div>
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[11px] text-text-secondary">{label}</span>
-        <span className="text-xs font-medium tabular-nums text-text-primary">
-          {formatPct(pct)}
-        </span>
+        <span className="text-xs font-medium tabular-nums text-text-primary">{formatPct(pct)}</span>
       </div>
       <Bar pct={pct ?? 0} color={color} className="mt-1" />
       <p className="mt-0.5 text-[10px] text-text-muted">{detail}</p>
@@ -83,16 +81,9 @@ function StepRow({ step, index }: { step: ActiveProjectStepRow; index: number })
   );
 }
 
-function ProjectCard({
-  row,
-  onSelect,
-}: {
-  row: ActiveProjectRow;
-  onSelect: () => void;
-}) {
+function ProjectCard({ row, onSelect }: { row: ActiveProjectRow; onSelect: () => void }) {
   const tone = gapTone(row.gapPct);
-  const gapColor =
-    tone === 'bad' ? TOKEN.danger : tone === 'good' ? TOKEN.success : TOKEN.muted;
+  const gapColor = tone === 'bad' ? TOKEN.danger : tone === 'good' ? TOKEN.success : TOKEN.muted;
   const overdue = row.daysToDue !== null && row.daysToDue < 0;
 
   return (
@@ -229,14 +220,15 @@ export function ActiveProjectsView({
             ? `${rows.length} din ${allRows.length}`
             : `${rows.length} ${rows.length === 1 ? 'proiect' : 'proiecte'}`
         }
-      >
-        <p className="text-[11px] leading-relaxed text-text-muted">
-          Ore consumate: orele pontate din cele estimate. Execuție: media pașilor începuți,
-          în kilograme făcute din lista de ansamble. Diferența pozitivă înseamnă că s-au
-          pontat mai multe ore decât justifică lucrul făcut, deci estimarea poate fi
-          depășită. Proiectele cu diferența cea mai mare sunt primele.
-        </p>
-      </SectionCard>
+        info={
+          <>
+            Ore consumate: orele pontate din cele estimate. Execuție: media pașilor începuți, în
+            kilograme făcute din lista de ansamble. Diferența pozitivă înseamnă că s-au pontat mai
+            multe ore decât justifică lucrul făcut, deci estimarea poate fi depășită. Proiectele cu
+            diferența cea mai mare sunt primele.
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
         <SectionCard title="Proiecte active">
@@ -249,11 +241,7 @@ export function ActiveProjectsView({
       ) : (
         <div className="grid gap-2 xl:grid-cols-2">
           {rows.map((row) => (
-            <ProjectCard
-              key={row.id}
-              row={row}
-              onSelect={() => onSelectProject(row.id)}
-            />
+            <ProjectCard key={row.id} row={row} onSelect={() => onSelectProject(row.id)} />
           ))}
         </div>
       )}

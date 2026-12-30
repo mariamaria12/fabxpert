@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { isStalePollError, pollErrorMessage } from './pollErrors';
 import { LeaveReviewPanel } from '../concedii/LeaveReviewPanel';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
+import { InfoNote } from '@/components/InfoNote';
 import { SlideOverPanel } from '@/components/SlideOverPanel';
 import { useToast } from '@/context/ToastContext';
 
@@ -240,6 +241,11 @@ export function PollDetailPanel({
           <div>
             <div className="flex items-center gap-2">
               <PollStatusBadge status={poll.status} />
+              {poll.status === 'CLOSED' && (
+                <InfoNote label="Redeschidere">
+                  Redeschiderea nu trimite o notificare nouă — sondajul reapare în aplicație.
+                </InfoNote>
+              )}
               {poll.closesOn && (
                 <span className="text-xs text-text-muted">
                   până pe {formatPollDeadline(poll.closesOn)}
@@ -255,11 +261,6 @@ export function PollDetailPanel({
                 ? 'Nepublicat — echipa nu îl vede încă.'
                 : `${formatPollAnswerCount(poll.answerCount)} din ${poll.audienceCount} angajați`}
             </p>
-            {poll.status === 'CLOSED' && (
-              <p className="mt-1 text-xs text-text-muted">
-                Redeschiderea nu trimite o notificare nouă — sondajul reapare în aplicație.
-              </p>
-            )}
           </div>
 
           {poll.kind === 'LEAVE_CALENDAR' && (
@@ -352,9 +353,12 @@ function LeaveCalendarResults({
 
       {poll.status !== 'DRAFT' && (
         <div>
-          <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">
-            Zile cerute
-          </h4>
+          <div className="flex items-center gap-1.5">
+            <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">
+              Zile cerute
+            </h4>
+            <InfoNote label="Zile cerute">Atinge o cerere ca s-o aprobi sau s-o respingi.</InfoNote>
+          </div>
           {answers.length === 0 ? (
             <p className="mt-2 text-sm text-text-muted">Nimeni n-a ales zile încă.</p>
           ) : (
@@ -397,9 +401,6 @@ function LeaveCalendarResults({
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-text-muted">
-            Atinge o cerere ca s-o aprobi sau s-o respingi.
-          </p>
         </div>
       )}
 

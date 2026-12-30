@@ -3,6 +3,7 @@
 import { ApiError } from '@fabxpert/shared';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ColorField } from '@/components/ColorField';
+import { InfoNote } from '@/components/InfoNote';
 import { useBusinessAutofillProps } from '@/components/inputAutofill';
 import { compareStableLookupOrder } from '@/components/roleColors';
 import { useToast } from '@/context/ToastContext';
@@ -78,8 +79,8 @@ export interface LookupManagerChoiceGroup<TItem> {
 }
 
 /**
- * One option out of a few — "Felul orelor" on activities. Rows show a badge
- * where the caller returns one.
+ * One option picked from a list — "Categorie de ore" on activities. Rows show
+ * a badge where the caller returns one.
  */
 export interface LookupManagerKind<TItem> {
   /** Heading above the options. */
@@ -90,13 +91,47 @@ export interface LookupManagerKind<TItem> {
   /** Picked on a new item. */
   defaultId: string;
   read: (item: TItem) => string;
-  /** Badge on the row: a short label, with the full one as its tooltip. Null shows nothing. */
-  badge?: (item: TItem) => { label: string; title: string } | null;
-  /**
-   * What else the form should be set to when an option is picked — a
-   * suggestion the admin can still change before saving.
-   */
-  suggestOnPick?: (id: string) => { flag?: boolean; choices?: string[] } | null;
+  /** Badge text on the row, or null to show nothing. */
+  badge?: (item: TItem) => string | null;
+}
+
+/**
+ * A list kept in an order the admin sets, with a pair of arrows on each row —
+ * the hours categories, which fill the norm in turn. Such a list is one column.
+ */
+export interface LookupManagerOrder<TItem> {
+  read: (item: TItem) => number;
+  /** Saves the whole list in its new order and returns it. */
+  save: (orderedIds: string[]) => Promise<TItem[]>;
+  moveUpLabel: string;
+  moveDownLabel: string;
+}
+
+/**
+ * Ways to look at the same list, one at a time — the places an activity
+ * appears at. With views the list is one column, since a view is short.
+ */
+export interface LookupManagerViews<TItem> {
+  /** Names the switch for screen readers. */
+  ariaLabel: string;
+  /** Shown when a view has no items. */
+  emptyText: string;
+  /** The first one is open at the start. */
+  options: readonly {
+    id: string;
+    label: string;
+    /** One line saying what the view lists. */
+    hint?: string;
+    matches: (item: TItem) => boolean;
+    /** Add button label while this view is open; the usual one otherwise. */
+    addLabel?: string;
+    /** Ticked in the choice group on an item added from this view. */
+    createChoices?: readonly string[];
+    /** Short text on the row in this view, in place of the choice group's summary. */
+    summary?: (item: TItem) => string | null;
+  }[];
+  /** Heading for the rows that belong together, or null for rows with none. */
+  section?: (item: TItem) => string | null;
 }
 
 export interface LookupManagerCopy {
@@ -144,6 +179,14 @@ export interface LookupManagerProps<TItem extends LookupItem, TCreate, TUpdate> 
   choiceGroup?: LookupManagerChoiceGroup<TItem>;
   /** Omit for lookups with no kind. */
   kind?: LookupManagerKind<TItem>;
+  /** Omit to show every item at once, in two columns. */
+  views?: LookupManagerViews<TItem>;
+  /** Omit for lists sorted by name. */
+  order?: LookupManagerOrder<TItem>;
+  /** A heading over the list, with what the items are for in a note beside it. */
+  intro?: { label: string; text: string };
+  /** Called after an item is added, changed, moved or deleted. */
+  onChanged?: () => void;
 }
 
 const inputClassName =
@@ -222,6 +265,10 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
   flag,
   choiceGroup,
   kind,
+  views,
+  order,
+  intro,
+  onChanged,
 }: LookupManagerProps<TItem, TCreate, TUpdate>) {
   const { showToast } = useToast();
   const businessAutofill = useBusinessAutofillProps();
@@ -236,7 +283,12 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
   const [colorDraftInvalid, setColorDraftInvalid] = useState(false);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const activeView = views
+    ? (views.options.find((option) => option.id === viewId) ?? views.options[0] ?? null)
+    : null;
 
   const loadItems = useCallback(async () => {
     setLoading(true);
@@ -287,7 +339,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     setEditingId(null);
     setFormValues({
       ...EMPTY_FORM,
-      choices: choiceGroup ? [...choiceGroup.defaults] : [],
+      choices: choiceGroup ? [...(activeView?.createChoices ?? choiceGroup.defaults)] : [],
       kind: kind ? kind.defaultId : '',
     });
     setFormError(null);
@@ -336,6 +388,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         showToast(copy.createdToast, 'success');
         closeEditor();
         await loadItems();
+        onChanged?.();
         return;
       }
 
@@ -349,6 +402,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         showToast(copy.updatedToast, 'success');
         closeEditor();
         setItems((current) => replaceById(current, updated));
+        onChanged?.();
       }
     } catch (caught) {
       if (caught instanceof ApiError && (caught.status === 409 || caught.status === 400)) {
@@ -380,10 +434,34 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         next.delete(id);
         return next;
       });
+      onChanged?.();
     } catch (caught) {
       showToast(apiErrorToastMessage(caught), 'error');
     } finally {
       setIsDeleting(false);
+    }
+  }
+
+  async function handleMove(id: string, step: -1 | 1) {
+    if (!order || isReordering) {
+      return;
+    }
+    const ids = orderedItems.map((item) => item.id);
+    const from = ids.indexOf(id);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= ids.length) {
+      return;
+    }
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+
+    setIsReordering(true);
+    try {
+      setItems(await order.save(ids));
+      onChanged?.();
+    } catch (caught) {
+      showToast(apiErrorToastMessage(caught), 'error');
+    } finally {
+      setIsReordering(false);
     }
   }
 
@@ -431,38 +509,36 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         </label>
 
         {kind && (
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm text-text-secondary">{kind.label}</legend>
-            {kind.hint && <p className="text-xs text-text-muted">{kind.hint}</p>}
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
-              {kind.options.map((option) => (
-                <label
-                  key={option.id}
-                  className="inline-flex items-center gap-2 text-sm text-text-secondary"
-                >
-                  <input
-                    type="radio"
-                    name={`lookup-kind-${editingId ?? 'new'}`}
-                    checked={formValues.kind === option.id}
-                    disabled={isSubmitting}
-                    onChange={() =>
-                      setFormValues((current) => ({
-                        ...current,
-                        ...(kind.suggestOnPick?.(option.id) ?? {}),
-                        kind: option.id,
-                      }))
-                    }
-                    className="size-4 border-border accent-accent"
-                  />
-                  {option.label}
-                </label>
-              ))}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor={`lookup-kind-${editingId ?? 'new'}`}
+                className="text-sm text-text-secondary"
+              >
+                {kind.label}
+              </label>
+              {kind.hint && <InfoNote label={kind.label}>{kind.hint}</InfoNote>}
             </div>
-          </fieldset>
+            <select
+              id={`lookup-kind-${editingId ?? 'new'}`}
+              value={formValues.kind}
+              disabled={isSubmitting}
+              onChange={(event) =>
+                setFormValues((current) => ({ ...current, kind: event.target.value }))
+              }
+              className={`${inputClassName} mt-0.5`}
+            >
+              {kind.options.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
 
         {flag && (
-          <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
             <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
               <input
                 type="checkbox"
@@ -475,14 +551,20 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
               />
               {flag.label}
             </label>
-            {flag.hint && <p className="pl-6 text-xs text-text-muted">{flag.hint}</p>}
+            {flag.hint && <InfoNote label={flag.label}>{flag.hint}</InfoNote>}
           </div>
         )}
 
         {choiceGroup && (
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm text-text-secondary">{choiceGroup.label}</legend>
-            {choiceGroup.hint && <p className="text-xs text-text-muted">{choiceGroup.hint}</p>}
+            <legend className="text-sm text-text-secondary">
+              <span className="inline-flex items-center gap-1.5">
+                {choiceGroup.label}
+                {choiceGroup.hint && (
+                  <InfoNote label={choiceGroup.label}>{choiceGroup.hint}</InfoNote>
+                )}
+              </span>
+            </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
               {choiceGroup.options.map((option) => (
                 <label
@@ -542,7 +624,8 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     const isConfirmingDelete = confirmDeleteId === item.id;
     const stableIndex = stableIndexById.get(item.id) ?? 0;
     const dotColor = getDotColor?.(item, stableIndex) ?? null;
-    const choiceSummary = choiceGroup?.summary?.(item) ?? null;
+    const choiceSummary =
+      (activeView?.summary ? activeView.summary(item) : choiceGroup?.summary?.(item)) ?? null;
     const kindBadge = kind?.badge?.(item) ?? null;
 
     if (isEditingThis) {
@@ -597,7 +680,9 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
           />
         )}
 
-        <span className="min-w-0 flex-auto truncate text-[13px] text-text-primary">{item.name}</span>
+        <span className="min-w-0 flex-auto truncate text-[13px] text-text-primary">
+          {item.name}
+        </span>
 
         {choiceSummary && (
           // Gives way before the name does: the name is what the row is for.
@@ -607,12 +692,9 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         )}
 
         {kindBadge && (
-          <span
-            title={kindBadge.title}
-            className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary"
-          >
-            <i className="ti ti-route text-[12px]" aria-hidden="true" />
-            {kindBadge.label}
+          <span className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+            <i className="ti ti-tag text-[12px]" aria-hidden="true" />
+            {kindBadge}
           </span>
         )}
 
@@ -630,6 +712,36 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
         )}
 
         <div className="flex shrink-0 items-center gap-0.5">
+          {order && (
+            <>
+              <button
+                type="button"
+                aria-label={`${order.moveUpLabel}: ${item.name}`}
+                title={order.moveUpLabel}
+                disabled={
+                  editorMode !== 'closed' || isReordering || orderedItems[0]?.id === item.id
+                }
+                onClick={() => void handleMove(item.id, -1)}
+                className="rounded p-1 text-text-muted opacity-70 transition-all hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <i className="ti ti-arrow-up text-sm" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label={`${order.moveDownLabel}: ${item.name}`}
+                title={order.moveDownLabel}
+                disabled={
+                  editorMode !== 'closed' ||
+                  isReordering ||
+                  orderedItems[orderedItems.length - 1]?.id === item.id
+                }
+                onClick={() => void handleMove(item.id, 1)}
+                className="rounded p-1 text-text-muted opacity-70 transition-all hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <i className="ti ti-arrow-down text-sm" aria-hidden="true" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             aria-label="Editează"
@@ -665,6 +777,29 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
     [sortedItems, columnById],
   );
 
+  const orderedItems = useMemo(
+    () => (order ? [...items].sort((left, right) => order.read(left) - order.read(right)) : []),
+    [items, order],
+  );
+
+  // A row being edited or deleted stays put even when it no longer fits the view.
+  const viewSections = useMemo(() => {
+    if (!views || !activeView) {
+      return [];
+    }
+    const sections = new Map<string | null, TItem[]>([[null, []]]);
+    for (const item of sortedItems) {
+      if (!activeView.matches(item) && item.id !== editingId && item.id !== confirmDeleteId) {
+        continue;
+      }
+      const heading = views.section?.(item) ?? null;
+      sections.set(heading, [...(sections.get(heading) ?? []), item]);
+    }
+    return [...sections]
+      .filter(([, sectionItems]) => sectionItems.length > 0)
+      .map(([heading, sectionItems]) => ({ heading, items: sectionItems }));
+  }, [views, activeView, sortedItems, editingId, confirmDeleteId]);
+
   if (!active) {
     return null;
   }
@@ -687,11 +822,74 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
       {loading && items.length === 0 ? (
         <p className="text-sm text-text-muted">Se încarcă…</p>
       ) : (
-        <div className="w-full max-w-[70%]">
-          <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
-            <div>{leftColumnItems.map((item) => renderItemRow(item))}</div>
-            <div>{rightColumnItems.map((item) => renderItemRow(item))}</div>
-          </div>
+        <div className={views || order ? 'w-full max-w-xl' : 'w-full max-w-[70%]'}>
+          {intro && (
+            <div className="mb-2 flex items-center gap-1.5">
+              <h2 className="text-sm font-medium text-text-primary">{intro.label}</h2>
+              <InfoNote label={intro.label}>{intro.text}</InfoNote>
+            </div>
+          )}
+          {order ? (
+            <div>{orderedItems.map((item) => renderItemRow(item))}</div>
+          ) : views && activeView ? (
+            <>
+              <div className="flex items-center gap-2">
+                <div
+                  role="group"
+                  aria-label={views.ariaLabel}
+                  className="inline-flex flex-wrap rounded-md border border-border p-0.5"
+                >
+                  {views.options.map((option) => {
+                    const selected = option.id === activeView.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setViewId(option.id)}
+                        className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                          selected
+                            ? 'bg-surface-raised text-text-primary'
+                            : 'text-text-muted hover:text-text-primary'
+                        }`}
+                      >
+                        {option.label}
+                        <span className="tabular-nums text-text-muted">
+                          {items.filter((item) => option.matches(item)).length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {activeView.hint && (
+                  <InfoNote key={activeView.id} label={activeView.label}>
+                    {activeView.hint}
+                  </InfoNote>
+                )}
+              </div>
+
+              <div className="mt-2">
+                {viewSections.length === 0 && (
+                  <p className="border-b border-border-subtle py-2.5 text-sm text-text-muted">
+                    {views.emptyText}
+                  </p>
+                )}
+                {viewSections.map((section) => (
+                  <div key={section.heading ?? ''}>
+                    {section.heading && (
+                      <p className="pb-1 pt-4 text-xs text-text-muted">{section.heading}</p>
+                    )}
+                    {section.items.map((item) => renderItemRow(item))}
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
+              <div>{leftColumnItems.map((item) => renderItemRow(item))}</div>
+              <div>{rightColumnItems.map((item) => renderItemRow(item))}</div>
+            </div>
+          )}
 
           <div className="mt-4">
             {editorMode === 'create' ? (
@@ -704,7 +902,7 @@ export function LookupManager<TItem extends LookupItem, TCreate, TUpdate>({
                 className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <i className="ti ti-plus text-sm" aria-hidden="true" />
-                {copy.addLabel}
+                {activeView?.addLabel ?? copy.addLabel}
               </button>
             )}
           </div>

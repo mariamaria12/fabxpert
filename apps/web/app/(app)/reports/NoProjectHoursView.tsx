@@ -66,7 +66,11 @@ function HoursTable({ report }: { report: NoProjectHoursResponse }) {
           <tr className="border-t border-border text-text-primary">
             <td className="py-1.5 font-medium">Total</td>
             {report.minutesByMonth.map((minutes, monthIndex) => (
-              <HoursCell key={report.months[monthIndex]} minutes={minutes} className="font-medium" />
+              <HoursCell
+                key={report.months[monthIndex]}
+                minutes={minutes}
+                className="font-medium"
+              />
             ))}
             <HoursCell minutes={report.totalMinutes} className="font-semibold" />
           </tr>
@@ -133,7 +137,7 @@ export function NoProjectHoursView() {
             onClick={() => setMonths(option)}
             className={filterChipClassName(months === option)}
           >
-            Ultimele {option} luni
+            <span className="font-medium">Ultimele {option} luni</span>
           </button>
         ))}
       </div>
@@ -174,6 +178,12 @@ export function NoProjectHoursView() {
 
           <SectionCard
             title="Ore fără proiect, pe activitate și lună"
+            info={
+              <>
+                Orele pontate pe proiectele interne, adică la „Fără proiect” pe telefon. Nu intră în
+                celelalte rapoarte. Ultima lună e cea curentă, deci e încă în curs.
+              </>
+            }
             hint={`${formatMonthLabel(report.months[0])} – ${formatMonthLabel(report.months[report.months.length - 1])}`}
           >
             {report.activities.length === 0 ? (
@@ -183,13 +193,7 @@ export function NoProjectHoursView() {
                   : 'Nicio oră pontată fără proiect în lunile alese.'}
               </EmptyHint>
             ) : (
-              <>
-                <HoursTable report={report} />
-                <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-                  Orele pontate pe proiectele interne, adică la „Fără proiect” pe telefon. Nu
-                  intră în celelalte rapoarte. Ultima lună e cea curentă, deci e încă în curs.
-                </p>
-              </>
+              <HoursTable report={report} />
             )}
           </SectionCard>
         </>

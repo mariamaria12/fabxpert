@@ -10,6 +10,7 @@ import {
   type ProjectAssemblyDto,
 } from '@fabxpert/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SearchField } from '@/components/SearchField';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
 
@@ -353,21 +354,14 @@ export function AssemblyLogView({
       )}
 
       <div className="flex items-center gap-2 border-b border-border-subtle px-6 py-2.5">
-        <div className="relative flex-1">
-          <i
-            className="ti ti-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-text-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={search}
-            disabled={isBusy}
-            aria-label="Caută marca sau profilul"
-            placeholder="Caută marca sau profilul…"
-            onChange={(event) => setSearch(event.target.value)}
-            className="w-full rounded-md border border-border bg-surface-raised py-1.5 pl-8 pr-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:opacity-40"
-          />
-        </div>
+        <SearchField
+          id="assembly-log-search"
+          value={search}
+          onChange={setSearch}
+          placeholder="Caută marca sau profilul…"
+          disabled={isBusy}
+          className="flex-1"
+        />
         <span className="whitespace-nowrap text-xs text-text-muted">
           {selectedIds.size} selectate
         </span>

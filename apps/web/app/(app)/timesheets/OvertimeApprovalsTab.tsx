@@ -460,10 +460,11 @@ export function OvertimeApprovalsTab({ active, onOpenAccounting }: OvertimeAppro
             <button
               key={filter.id}
               type="button"
+              aria-pressed={statusFilter === filter.id}
               onClick={() => setStatusFilter(filter.id)}
               className={filterChipClassName(statusFilter === filter.id)}
             >
-              {filter.label}
+              <span className="font-medium">{filter.label}</span>
               {filter.id === 'pending' && pending.length > 0 ? (
                 <span className="tabular-nums opacity-80">{pending.length}</span>
               ) : null}

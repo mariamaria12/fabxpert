@@ -217,6 +217,8 @@ export {
   formatPeriodCardSubLabel,
   formatPeriodLabel,
 } from './periodDisplay';
+export { formatDayRange, periodDayRange, periodFromDayRange, shiftPeriod } from './periodRange';
+export type { DayRange } from './periodRange';
 export {
   listUsers,
   getUser,
@@ -710,13 +712,35 @@ export {
   isProjectOfferedAt,
 } from './workPlace';
 export {
-  ACTIVITY_HOURS_KINDS,
-  ACTIVITY_HOURS_KIND_LABELS,
-  isTransitHoursKind,
-} from './activityHoursKind';
-export type { ActivityHoursKind } from './activityHoursKind';
-export { splitTransitDay } from './transitHours';
-export type { TransitDay, TransitDaySplit } from './transitHours';
+  listHoursCategories,
+  createHoursCategory,
+  updateHoursCategory,
+  reorderHoursCategories,
+  deleteHoursCategory,
+} from './api/hours-category';
+export {
+  createHoursCategorySchema,
+  updateHoursCategorySchema,
+  reorderHoursCategoriesSchema,
+} from './dto/hours-category.dto';
+export type {
+  HoursCategoryDto,
+  CreateHoursCategoryInput,
+  UpdateHoursCategoryInput,
+  ReorderHoursCategoriesInput,
+} from './dto/hours-category.dto';
+export { hoursCategoryColumns } from './hoursCategoryColumns';
+export type {
+  HoursCategoryColumn,
+  HoursCategoryColumnSource,
+  HoursCategoryTotals,
+} from './hoursCategoryColumns';
+export { splitDayByHoursCategory } from './hoursCategoryDay';
+export type {
+  HoursCategoryDay,
+  HoursCategoryDaySplit,
+  HoursCategoryMinutes,
+} from './hoursCategoryDay';
 export type { WorkPlace } from './workPlace';
 export { parseTsvRows } from './tsv';
 export type { TimesheetAssemblyDto, TimesheetAssemblyInput } from './dto/timesheet.dto';

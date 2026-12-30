@@ -1,3 +1,4 @@
+import type { HoursCategoryColumnSource, HoursCategoryTotals } from '../hoursCategoryColumns';
 import { z } from 'zod';
 import { isCalendarDateString } from '../workDate';
 
@@ -40,6 +41,8 @@ export type OvertimeBalanceDto = {
   loggedSundayMinutes: number | null;
   /** Set when an admin corrected this month's weekend hours; null otherwise. */
   weekendCorrection: OvertimeWeekendCorrectionDto | null;
+  /** Hours of each category with any this month; empty before January 2027. */
+  hoursCategories: HoursCategoryTotals[];
   /** Approved for pay already: non-zero only once this month is approved before it ends. */
   paidMinutes: number;
   /** carriedInMinutes + earnedMinutes − usedMinutes − paidMinutes. */
@@ -137,6 +140,8 @@ export type OvertimeBalanceRowDto = {
 };
 
 export type OvertimeBalancesResponse = {
+  /** The categories counted apart this month, in the admin's order. */
+  hoursCategories: HoursCategoryColumnSource[];
   rows: OvertimeBalanceRowDto[];
 };
 
@@ -222,7 +227,7 @@ export type AccountingTimesheetLineDto = {
   normalMinutes: number;
   /** Overtime approved for payment. Zero until the month is approved. */
   overtimeMinutes: number;
-  /** normalMinutes + overtimeMinutes — weekend hours are not in it. */
+  /** normalMinutes + overtimeMinutes — weekend hours and category hours past the norm are not in it. */
   totalMinutes: number;
   /** Saturdays and public holidays with time logged. */
   saturdaysWorked: number;
@@ -233,6 +238,8 @@ export type AccountingTimesheetLineDto = {
    */
   saturdayMinutes: number | null;
   sundayMinutes: number | null;
+  /** Hours of each category with any this month; empty before January 2027. */
+  hoursCategories: HoursCategoryTotals[];
   /**
    * One code per calendar day of the month (index 0 is the 1st): X, a leave
    * code, or '' for nothing. Weekends and public holidays stay '' — their
@@ -295,6 +302,8 @@ export type AccountingTimesheetResponse = {
   /** Mon–Fri days in the month, holidays aside — the norm on the document. */
   workingDays: number;
   export: AccountingExportDto | null;
+  /** The categories counted apart this month, in the admin's order. */
+  hoursCategories: HoursCategoryColumnSource[];
   lines: AccountingTimesheetLineDto[];
   totals: AccountingTimesheetTotals;
 };

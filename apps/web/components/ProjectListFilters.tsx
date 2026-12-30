@@ -4,22 +4,19 @@ import type { ProjectStatus } from '@fabxpert/shared';
 import { useEffect, useState } from 'react';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { FiltersToggle } from '@/components/FiltersToggle';
+import { InfoNote } from '@/components/InfoNote';
 import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
+import { SearchField } from '@/components/SearchField';
 import {
   SearchableSelect,
   type SearchableSelectOption,
 } from '@/components/SearchableSelect';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
 import {
   buildStableIndexMap,
   getRolePaletteColor,
 } from '@/components/roleColors';
 import { getProjectFormEmployeeRoles } from '@/utils/projectFormLookups';
 import { VISIBILITY_EVERYONE_VALUE } from '@/utils/projectStatusFilter';
-
-/** Shared with search fields that sit outside the full filter row. */
-export const projectSearchInputClassName =
-  'w-full rounded-md border border-border bg-surface-raised px-3 py-[10px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 const READY_FOR_EXECUTION_OPTIONS: SearchableSelectOption[] = [
   { id: 'true', label: 'Da' },
@@ -50,7 +47,6 @@ export type ProjectListFiltersProps = {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
-    'aria-label'?: string;
   };
   className?: string;
   /** Controlled mobile open state; when set, the built-in toggle is not rendered. */
@@ -72,7 +68,6 @@ export function ProjectListFilters({
   className,
   mobileOpen,
 }: ProjectListFiltersProps) {
-  const searchAutofill = useSearchAutofillProps();
   const isMobile = useIsMobile();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [visibilityOptions, setVisibilityOptions] = useState<SearchableSelectOption[]>([
@@ -138,14 +133,11 @@ export function ProjectListFilters({
 
       {showFilterControls && search && (
         <div className="max-w-md">
-          <input
-            type="search"
+          <SearchField
+            id={`${idPrefix}-search`}
             value={search.value}
-            onChange={(event) => search.onChange(event.target.value)}
-            placeholder={search.placeholder ?? 'Caută după denumire, cod sau client...'}
-            aria-label={search['aria-label'] ?? 'Caută după denumire, cod sau client'}
-            className={projectSearchInputClassName}
-            {...searchAutofill}
+            onChange={search.onChange}
+            placeholder={search.placeholder ?? 'Caută după denumire, cod sau client…'}
           />
         </div>
       )}
@@ -208,28 +200,32 @@ export function ProjectListFilters({
       {showFilterControls && (internalOnly || onSiteOnly) && (
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
           {onSiteOnly && (
-            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={onSiteOnly.value}
-                onChange={(event) => onSiteOnly.onChange(event.target.checked)}
-                className="size-4 rounded border-border accent-accent"
-              />
-              Pe șantier
-              <span className="text-xs text-text-muted">proiectele oferite pe telefon la șantier</span>
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={onSiteOnly.value}
+                  onChange={(event) => onSiteOnly.onChange(event.target.checked)}
+                  className="size-4 rounded border-border accent-accent"
+                />
+                Pe șantier
+              </label>
+              <InfoNote label="Pe șantier">Doar proiectele oferite pe telefon la „Pe șantier”.</InfoNote>
+            </div>
           )}
           {internalOnly && (
-            <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={internalOnly.value}
-                onChange={(event) => internalOnly.onChange(event.target.checked)}
-                className="size-4 rounded border-border accent-accent"
-              />
-              Interne
-              <span className="text-xs text-text-muted">proiectele pentru lucru fără proiect</span>
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={internalOnly.value}
+                  onChange={(event) => internalOnly.onChange(event.target.checked)}
+                  className="size-4 rounded border-border accent-accent"
+                />
+                Interne
+              </label>
+              <InfoNote label="Interne">Doar proiectele pentru orele fără proiect.</InfoNote>
+            </div>
           )}
         </div>
       )}

@@ -1,5 +1,4 @@
 import {
-  ActivityHoursKind,
   LeaveStatus,
   LeaveType,
   NotificationKind,
@@ -71,6 +70,7 @@ export type ReadableModel =
   | 'projectAssembly'
   | 'steelProfile'
   | 'activity'
+  | 'hoursCategory'
   | 'employeeRole'
   | 'person'
   | 'user'
@@ -164,6 +164,7 @@ export const ENTITY_NAMES = [
   'ansamble',
   'profile_otel',
   'activitati',
+  'categorii_ore',
   'functii',
   'persoane',
   'utilizatori',
@@ -312,11 +313,30 @@ export const CATALOG: Record<EntityName, CatalogEntity> = {
         'showWithoutProject',
         'Pe telefon apare la „Fără proiect” (ore pe proiectul intern).',
       ),
-      fel_ore: choice(
-        'hoursKind',
-        Object.values(ActivityHoursKind),
-        'Felul orelor: WORK = lucru; TRANSIT_PASSENGER și TRANSIT_DRIVER = drumul spre și de la șantier, ca pasager sau ca șofer.',
+      categorie_ore: link(
+        'hoursCategory',
+        'categorii_ore',
+        'Categoria sub care se numără orele ei, separat de lucrul obișnuit. Lipsește la lucrul obișnuit.',
       ),
+      creat_la: createdAt,
+      modificat_la: updatedAt,
+    },
+  },
+  categorii_ore: {
+    model: 'hoursCategory',
+    description:
+      'Categoriile de ore numărate separat de lucrul obișnuit (de exemplu tranzit șofer, tranzit pasager). O activitate ține de cel mult una.',
+    baseWhere: notDeleted(),
+    uniqueOrder: ['id'],
+    fields: {
+      id,
+      nume: text('name', 'Numele categoriei.'),
+      activa: flag('isActive', 'Activa.'),
+      completeaza_norma: flag(
+        'fillsDailyNorm',
+        'Orele ei umplu ce lipsește până la norma zilei și nu devin ore suplimentare.',
+      ),
+      ordine: int('sortOrder', 'Locul în listă; cea cu numărul mai mic umple norma prima.'),
       creat_la: createdAt,
       modificat_la: updatedAt,
     },

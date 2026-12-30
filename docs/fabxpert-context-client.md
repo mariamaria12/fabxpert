@@ -13,7 +13,7 @@
 - **Coloana „Ore logate”** în listele de proiecte (5.2, 5.3).
 - **Fixare pe Panou și defalcare pe activități direct din pagina Proiecte** (5.3).
 - **Lucru fără proiect**: orele care nu țin de nicio lucrare se pontează pe un **proiect intern**; pe telefon, întrebarea **„Unde lucrezi?”** (În hală / Pe șantier / Fără proiect) alege ce activități apar (4.1, 5.3, 5.9, 6.5).
-- **Lucru pe șantier**: bifa **„Pe șantier”** pe proiect alege ce proiecte apar pe telefon la „Pe șantier”; **„Alt șantier”** acoperă un șantier care nu e în listă; activitățile au un **fel al orelor** (lucru / tranzit pasager / tranzit șofer) (4.1, 5.3, 5.9, 6.5).
+- **Lucru pe șantier**: bifa **„Pe șantier”** pe proiect alege ce proiecte apar pe telefon la „Pe șantier”; **„Alt șantier”** acoperă un șantier care nu e în listă; activitățile pot ține de o **categorie de ore** numărată separat (de exemplu tranzit șofer, tranzit pasager), dintr-o listă pe care o ține adminul (4.1, 5.3, 5.9, 6.5).
 
 **Reguli schimbate**
 - **Orele de weekend se aprobă odată cu luna**, începând cu octombrie 2026; cine are doar ore de weekend apare și el la „Aprobări” (5.4, 6.6).
@@ -91,7 +91,7 @@ Nu există: ofertare, aprovizionare, stocuri, desene și fișiere CNC, livrări,
 | **Unde apare** | Setare pe activitate: la ce răspuns din „Unde lucrezi?” e oferită pe telefon (în hală, pe șantier, fără proiect; una sau mai multe). |
 | **Pe șantier** (pe proiect) | Bifă pusă de mână pe proiect: apare pe telefon în lista de la „Pe șantier”. Nu depinde de status, de fixare sau de „Gata de execuție”; un proiect poate fi în hală și pe șantier în același timp. |
 | **Alt șantier** | Intrare în lista de la „Pe șantier” pentru un șantier care nu e proiect în listă (neadăugat încă, lucrare veche, vizită). Orele merg pe proiectul intern, cu activitatea de șantier aleasă. |
-| **Felul orelor** | Setare pe activitate: lucru, tranzit pasager sau tranzit șofer. Tranzitul e drumul spre și de la șantier. Aplicația ține doar felul și orele; nu afișează și nu calculează sume sau procente de plată. |
+| **Categorie de ore** | Ore numărate separat de lucrul obișnuit. Lista o ține adminul (Administrare → Categorii de ore) și pornește cu „Tranzit șofer” și „Tranzit pasager”. O activitate ține de cel mult o categorie; fără categorie înseamnă ore normale. Aplicația ține doar categoria și orele; nu afișează și nu calculează sume sau procente de plată. |
 | **Vizibil pentru** | Ce funcții văd proiectul în mobil: „Toți” sau anumite roluri. |
 | **Normă zilnică** | Ziua contractuală a persoanei (implicit 9h). Ce e peste normă e timp suplimentar. |
 | **Sold ore suplimentare** | Ore acumulate peste normă minus ore folosite și plătite. |
@@ -213,7 +213,7 @@ Bară laterală (200 px, se poate restrânge la 56 px; pe telefon devine meniu g
 
 Nu e un kanban cu etape; este un **dashboard** plus un **panou de perete cu proiectele fixate**.
 
-**Cinci carduri-metrice** (care sunt și comutatorul de vizualizare), cu filtru de perioadă (Azi, Ieri, Săpt., Luna, Interval):
+**Cinci carduri-metrice** (care sunt și comutatorul de vizualizare), cu filtru de perioadă (Azi, Ieri, Săptămână, Lună), intervalul de date alături (alegere din calendar și săgeți spre perioada anterioară sau următoare) și filtrul „Gata de execuție” (pe telefon, sub butonul „Filtre”):
 
 | Card | Ce arată când e selectat |
 |---|---|
@@ -288,6 +288,7 @@ Patru taburi:
 **Contabilitate**
 - Selectorul de lună; tile-uri Total angajați, Total ore normale, Ore suplimentare aprobate, Total ore.
 - Tabel per persoană (Ore normale, Ore sâmbătă, Ore duminică, Sâmbete lucrate, Ore suplimentare, Total ore, Status), cu secțiune separată „Colaboratori externi” (nu intră în document).
+- Din ianuarie 2027, fiecare **categorie de ore** are coloanele ei, în tabel, în previzualizare, în Excel și în „Ore suplimentare”: „în normă” (deja în orele normale) și „peste normă” (în afara Total ore). O categorie care nu completează norma are o singură coloană. O categorie adăugată în Administrare apare singură.
 - Status pe linie: „În pregătire” (mai sunt ore suplimentare sau de weekend de aprobat), „Gata pentru export”, „Exportat”.
 - „Zile lipsă”: zilele fără pontaj și fără concediu se rezolvă înainte de export: prezent (X) sau un cod de concediu (CO, CM, CFP, DS).
 - **Previzualizare** 1:1 și **Exportă** → fișierul Excel „Pontaj_{lună}_{an}.xlsx”, copia fidelă a registrului contabililor (grilă de 31 de zile cu coduri, contoare, legendă colorată, coloane de plată). Exportul **închide luna**; se poate redeschide.
@@ -332,13 +333,14 @@ Notă: „Ore estimate” de pe proiect nu sunt considerate de încredere; se fo
 
 ### 5.9 Administrare
 
-Taburi:
-- **Comunicare → Sondaje**: ciornă → publicat → închis (se poate redeschide), termen opțional. Două tipuri:
+Taburile sunt grupate: **Oameni** (Utilizatori, Roluri), **Pontaj** (Activități, Categorii de ore), **Comunicare** (Sondaje), **Integrări** (Claude).
+- **Sondaje**: ciornă → publicat → închis (se poate redeschide), termen opțional. Două tipuri:
   - **Opțiuni**: întrebare, descriere, 2–10 opțiuni, răspuns multiplu da/nu; rezultate cu cine ce a votat (doar pentru admin).
   - **Calendar**: titlu, prima și ultima zi (cel mult un an), plus două bife: „Zile de concediu disponibile” și „Zile libere legale”. „Previzualizare” arată ecranul într-o ramă de telefon, cu soldul unui angajat ales, înainte de salvare. În rezultate se vede cine ce zile a cerut și cine nu a răspuns; fiecare interval deschide cererea, care se poate aproba sau respinge pe loc.
   - Pentru ambele, audiența este fixă: toți angajații activi cu cont, fără colaboratorii externi; la publicare fiecare primește notificare.
 - **Utilizatori**: patru liste (Angajați, Externi, Office, Conturi inactive); formular cu e-mail, parolă, rol, persoana legată, **normă zilnică (ore)**, bifele Activ / Office / Prezență automată / Angajat extern / Vede doar proiecte alocate specific; „Impersonează utilizator”.
-- **Roluri** (funcții) și **Activități** (cu culoare, bifa „Ansamble”, „Unde apare”: în hală / pe șantier / fără proiect și „Felul orelor”: lucru / tranzit pasager / tranzit șofer): liste editabile inline, cu activare/dezactivare.
+- **Roluri** (funcții) și **Activități** (cu culoare, bifa „Ansamble”, „Unde apare”: în hală / pe șantier / fără proiect și „Categorie de ore”: Normală sau una din listă): liste editabile inline, cu activare/dezactivare. Activitățile au file pe locuri: „Toate”, „În hală”, „Pe șantier”, „Fără proiect”, fiecare cu numărul de activități și cu ce vede omul pe telefon la acel loc; o activitate bifată la două locuri apare în ambele, iar una adăugată dintr-o filă pornește cu locul acela bifat. Activitățile cu o categorie de ore stau sub titlul „Ore numărate separat”.
+- **Categorii de ore**: nume, „Activă” și bifa **„Completează norma zilei”** (orele ei umplu ce lipsește până la normă; ce trece de normă nu devine ore suplimentare, ci se numără separat, pe categorie). Lista are o ordine, schimbată cu săgeți: categoriile care completează norma o umplu în ordinea aceea (șoferul înaintea pasagerului). O categorie folosită de o activitate nu se poate șterge până nu e scoasă de pe activitate; se poate face inactivă.
 - **Claude**: datele de conectare, conexiunile active și jurnalul apelurilor (secțiunea 5.10).
 
 **Impersonarea**: o fereastră cu o ramă de telefon care conține o **copie a aplicației mobile**, în care adminul acționează ca angajatul ales. Orice modificare în aplicația mobilă se reflectă și aici. Excepție: sondajele și notificările nu apar în impersonare.
@@ -391,7 +393,7 @@ Aplicația nu refuză munca raportată de muncitor. Validarea marchează anomali
 - „Unde apare” restrânge doar lista de pe telefon (și din impersonare). În web, adminul vede toate activitățile pe orice proiect.
 - **„Pe șantier” pe proiect** se pune și se scoate doar de mână; fixarea, defixarea și schimbarea statusului nu o ating, deci un proiect finalizat poate rămâne pe șantier cât durează montajul. Funcțiile din „Vizibil pentru” se aplică la fel ca în hală. Proiectele bifate au semnul „Pe șantier” pe cardul din Panou, o coloană „Șantier” și un filtru în pagina Proiecte.
 - **„Alt șantier”** pune orele pe proiectul intern; apar în Rapoarte → „Fără proiect”, pe rândul activității lor. Adminul le poate muta ulterior pe proiectul corect din Pontaje, schimbând proiectul pe fiecare pontaj.
-- **Felul orelor** se citește de pe activitate, nu din numele ei, deci activitățile pot fi redenumite și pot exista mai multe de același fel. Aplicația pornește cu trei activități de șantier: „Șantier” (lucru), „Șofer în tranzit” și „Pasager în tranzit”. Deocamdată felul doar se salvează: în soldul de ore, tranzitul se numără încă la fel ca lucrul; numărarea lui separată nu e făcută.
+- **Categoria de ore** se citește de pe activitate, nu din numele ei, deci activitățile pot fi redenumite și pot exista mai multe în aceeași categorie. Aplicația pornește cu trei activități de șantier: „Șantier” (ore normale), „Șofer în tranzit” (categoria „Tranzit șofer”) și „Pasager în tranzit” (categoria „Tranzit pasager”). Din ianuarie 2027, orele ei nu mai intră în sold și nici în coloanele de weekend: au coloane proprii în „Ore suplimentare” și în Contabilitate. Lunile dinainte rămân neschimbate. Orele pe categorii apar așa cum sunt pontate; nu se aprobă și nu se îngheață separat.
 
 ### 6.6 Ore suplimentare
 - **Norma = ore pontate.** Pe o zi lucrătoare, tot ce e peste norma persoanei e plus, tot ce e sub e minus. O zi fără niciun pontaj nu e datorie (pur și simplu nu se numără). Ziua de azi nu poate crea datorie până nu se termină.
@@ -466,7 +468,7 @@ Tema se salvează în browser și se aplică înainte de prima randare (fără �
 - **Formulare**: panou glisant din dreapta (`SlideOverPanel`), validare înainte de trimitere, butoane „Adaugă” / „Salvează” + „Anulează” în subsol, toast de succes („Persoană adăugată”), eroare ca toast.
 - **Ștergere**: link „Șterge X” în modul de editare → subsolul devine confirmare inline („Sigur ștergi…?”, Șterge / Anulează). Niciodată dialoguri native de browser.
 - **Stări**: încărcare „Se încarcă…” + schelete; eroare ca banner roșu cu „Reîncearcă”; gol ca o cutie cu bordură punctată („Niciun proiect încă.”).
-- **Filtre**: chip-uri rotunde (perioadă, status), căutare cu întârziere de 300 ms, „Împrospătare date” cu pictogramă rotitoare.
+- **Filtre**: pe Panou, un selector segmentat de perioadă cu intervalul alături; pe celelalte pagini, chip-uri rotunde (perioadă, status). Câmpurile de căutare și selecție arată la fel peste tot, iar pe telefon stau sub „Afișează filtrele”. Căutare cu întârziere de 300 ms, „Împrospătare date” cu pictogramă rotitoare.
 - **Comutator de vedere**: Tabel / Calendar sau Tabel / Detaliat, preferință salvată per listă.
 - **Badge-uri**: status (4 culori), finisaj (RAL în culoarea reală, cu contrast calculat; zincare gri-argintiu; restul contur), complexitate (4 bare umplute până la nivel), vizibilitate (chip-uri pe rol).
 - **Pictograme**: setul Tabler.

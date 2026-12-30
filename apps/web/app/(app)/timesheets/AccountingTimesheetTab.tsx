@@ -4,6 +4,7 @@ import {
   accountingDocumentLines,
   exportAccountingTimesheetXlsx,
   formatOvertimeHours,
+  hoursCategoryColumns,
   getAccountingTimesheet,
   reopenAccountingMonth,
   resolveAccountingDays,
@@ -16,8 +17,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { filterChipClassName } from '@/components/filterChipStyles';
-import { useSearchAutofillProps } from '@/components/inputAutofill';
+import { ListFilters } from '@/components/ListFilters';
 import { PersonName } from '@/components/PersonAvatar';
+import { SearchableSelect } from '@/components/SearchableSelect';
+import { SearchField } from '@/components/SearchField';
 import { useOvertimePendingCount } from '@/context/OvertimePendingCountContext';
 import { useToast } from '@/context/ToastContext';
 import { apiErrorToastMessage } from '@/utils/apiToastMessage';
@@ -54,11 +57,6 @@ const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: 'GATA_EXPORT', label: ACCOUNTING_STATUS_LABELS.GATA_EXPORT },
   { id: 'EXPORTAT', label: ACCOUNTING_STATUS_LABELS.EXPORTAT },
 ];
-
-const ALL_ROLES = 'all';
-
-const inputClassName =
-  'rounded-md border border-border bg-surface-raised px-3 py-[7px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
 
 function formatGeneratedAt(date: Date): string {
   return date.toLocaleString('ro-RO', {
@@ -101,7 +99,6 @@ function matchesSearch(line: AccountingTimesheetLineDto, search: string): boolea
 export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTimesheetTabProps) {
   const { showToast } = useToast();
   const { refreshPendingCount } = useOvertimePendingCount();
-  const searchAutofill = useSearchAutofillProps();
   const [month, setMonth] = useState(latestSettleableMonth);
   const [report, setReport] = useState<AccountingTimesheetResponse | null>(null);
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
@@ -116,7 +113,7 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
   const [resolvingGaps, setResolvingGaps] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState(ALL_ROLES);
+  const [role, setRole] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // Bumped on every load, so an answer for a month the user already left is dropped.
@@ -262,7 +259,7 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
   const visibleLines = lines.filter(
     (line) =>
       matchesSearch(line, search) &&
-      (role === ALL_ROLES || line.person.employeeRole?.name === role) &&
+      (role === null || line.person.employeeRole?.name === role) &&
       (statusFilter === 'all' || line.status === statusFilter),
   );
   // The document's people first; the external collaborators get their own
@@ -272,7 +269,7 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
 
   const totals = report?.totals ?? null;
   const readyCount = lines.filter((line) => line.status === 'GATA_EXPORT').length;
-  const hasFilters = search.trim() !== '' || role !== ALL_ROLES || statusFilter !== 'all';
+  const hasFilters = search.trim() !== '' || role !== null || statusFilter !== 'all';
 
   const columns: DataTableColumn<AccountingTimesheetLineDto>[] = [
     {
@@ -350,6 +347,15 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
       className: 'text-right tabular-nums text-text-secondary',
       render: (line) => formatWeekendHours(line.sundayMinutes),
     },
+    ...hoursCategoryColumns(report?.hoursCategories ?? []).map(
+      (column): DataTableColumn<AccountingTimesheetLineDto> => ({
+        key: column.key,
+        header: column.header,
+        width: '130px',
+        className: 'text-right tabular-nums text-text-secondary',
+        render: (line) => formatWeekendHours(column.minutes(line.hoursCategories)),
+      }),
+    ),
     {
       key: 'status',
       header: 'Status',
@@ -433,39 +439,16 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
           max={currentMonth()}
           disabled={loading || exporting || reopening || resolvingGaps}
         />
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Caută persoană…"
-          aria-label="Caută persoană"
-          className={`${inputClassName} w-48`}
-          {...searchAutofill}
-        />
-        <label className="inline-flex items-center gap-2 text-xs text-text-muted">
-          Rol
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value)}
-            className={`${inputClassName} pr-8`}
-          >
-            <option value={ALL_ROLES}>Toate</option>
-            {roles.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
         <div className="flex flex-wrap items-center gap-1.5">
           {STATUS_FILTERS.map((filter) => (
             <button
               key={filter.id}
               type="button"
+              aria-pressed={statusFilter === filter.id}
               onClick={() => setStatusFilter(filter.id)}
               className={filterChipClassName(statusFilter === filter.id)}
             >
-              {filter.label}
+              <span className="font-medium">{filter.label}</span>
             </button>
           ))}
         </div>
@@ -475,6 +458,27 @@ export function AccountingTimesheetTab({ active, onOpenApprovals }: AccountingTi
           </span>
         ) : null}
       </div>
+
+      <ListFilters className="mt-4 max-w-3xl">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SearchField
+            id="accounting-person-search"
+            label="Persoană"
+            value={search}
+            onChange={setSearch}
+            placeholder="Caută după persoană…"
+          />
+          <SearchableSelect
+            id="accounting-role-filter"
+            label="Rol"
+            placeholder="Toate rolurile"
+            emptyMessage="Niciun rol găsit."
+            value={role}
+            options={roles.map((name) => ({ id: name, label: name }))}
+            onChange={setRole}
+          />
+        </div>
+      </ListFilters>
 
       {report?.export ? (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-success-border bg-success-bg px-4 py-3 text-sm text-success-text">

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -24,7 +25,7 @@ function toActivityDto(activity: Activity): ActivityDto {
     showInWorkshop: activity.showInWorkshop,
     showOnSite: activity.showOnSite,
     showWithoutProject: activity.showWithoutProject,
-    hoursKind: activity.hoursKind,
+    hoursCategoryId: activity.hoursCategoryId,
     createdAt: activity.createdAt.toISOString(),
     updatedAt: activity.updatedAt.toISOString(),
   };
@@ -59,6 +60,7 @@ export class ActivityService {
   }
 
   async create(input: CreateActivityInput): Promise<ActivityDto> {
+    await this.assertHoursCategoryExists(input.hoursCategoryId);
     const activity = await createOrReviveSoftDeletedByName(input.name, {
       findByName: (name) => this.prisma.activity.findFirst({ where: { name } }),
       conflictMessage: 'An activity with this name already exists',
@@ -80,7 +82,9 @@ export class ActivityService {
             ...(input.showWithoutProject !== undefined
               ? { showWithoutProject: input.showWithoutProject }
               : {}),
-            ...(input.hoursKind !== undefined ? { hoursKind: input.hoursKind } : {}),
+            ...(input.hoursCategoryId !== undefined
+              ? { hoursCategoryId: input.hoursCategoryId }
+              : {}),
           },
         }),
       create: () => this.prisma.activity.create({ data: input }),
@@ -92,6 +96,7 @@ export class ActivityService {
 
   async update(id: string, input: UpdateActivityInput): Promise<ActivityDto> {
     const existing = await this.findOne(id);
+    await this.assertHoursCategoryExists(input.hoursCategoryId);
 
     try {
       const activity = await this.prisma.$transaction(async (tx) => {
@@ -125,6 +130,20 @@ export class ActivityService {
       where: { id },
       data: { deletedAt: new Date() },
     });
+  }
+
+  /** An inactive category is still a valid one: it only leaves the admin's picker. */
+  private async assertHoursCategoryExists(id: string | null | undefined): Promise<void> {
+    if (id == null) {
+      return;
+    }
+    const category = await this.prisma.hoursCategory.findFirst({
+      where: { id, ...notDeleted() },
+      select: { id: true },
+    });
+    if (!category) {
+      throw new BadRequestException(`Hours category with id ${id} not found`);
+    }
   }
 
   private handleUniqueViolation(error: unknown): never {
