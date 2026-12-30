@@ -2722,50 +2722,92 @@ body {
 /* Piece counts */
 
 .assembly-qty-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.assembly-qty-card {
-  padding: 14px 14px 12px;
+  margin: 12px 0;
   border: 1px solid var(--color-border-subtle);
   border-radius: 14px;
   background: var(--color-surface-raised);
+  overflow: hidden;
 }
 
-.assembly-qty-head {
+.assembly-qty-row {
+  scroll-margin: 12px;
+}
+
+.assembly-qty-row + .assembly-qty-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.assembly-qty-toggle {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px 6px 14px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.assembly-qty-head-body {
-  flex: 1;
-  min-width: 0;
+.assembly-qty-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .assembly-qty-mark {
-  font-size: 16px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
-.assembly-qty-remove {
+.assembly-qty-count {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-text-muted);
   font-size: 14px;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.assembly-qty-count-empty {
+  color: var(--color-danger-text);
+}
+
+.assembly-qty-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.assembly-qty-toggle[aria-expanded='true'] .assembly-qty-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assembly-qty-chevron {
+    transition: none;
+  }
+}
+
+.assembly-qty-details {
+  padding: 0 14px 12px;
+}
+
+.assembly-qty-remove {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-danger-text);
+  font: inherit;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -2812,7 +2854,7 @@ body {
 }
 
 .assembly-missing-note {
-  margin-top: 12px;
+  margin-bottom: 10px;
   padding: 9px 11px;
   border: 1px solid var(--color-border);
   border-radius: 10px;

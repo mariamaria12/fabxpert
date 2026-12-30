@@ -30,7 +30,7 @@ export function countWithNoun(count: number, singular: string, plural: string): 
     return `${count} ${singular}`;
   }
 
-  const needsDe = count % 100 === 0 || count % 100 >= 20;
+  const needsDe = count >= 20 && (count % 100 === 0 || count % 100 >= 20);
 
   return `${count} ${needsDe ? 'de ' : ''}${plural}`;
 }
