@@ -351,6 +351,7 @@ Un administrator își poate conecta contul Claude la FabXpert și poate întreb
 
 - **Conectare**: în Administrare → Claude sunt adresa și Client ID-ul care se copiază în Claude, la un conector personalizat; butonul de informații arată pașii. Administratorul intră cu contul lui FabXpert și apasă „Permite”.
 - **Doar citire**: Claude nu poate adăuga, modifica sau șterge nimic.
+- **Ghid de utilizare**: Claude citește și un ghid al aplicației, deci poate răspunde la „cum fac asta?” cu pașii și locul din meniu.
 - **Ce poate citi**: proiecte, clienți, ansamble și stadiul lor, pontaje cu note, activități, funcții, persoane și conturi (fără date de contact), concedii cu motiv, ore suplimentare (decontări și corecții), exporturi și prezențe contabile, notificări, sondaje și voturi, task-uri cu pași, comentarii și istoric. Poate face și totaluri pe grupuri (pe persoană, proiect, lună etc.).
 - **Ce NU poate citi**: parole și date de securitate, telefonul și e-mailul angajaților, persoana de contact a clienților și telefonul ei, concediile medicale, înregistrările șterse.
 - **Conexiuni**: lista conturilor conectate, cu „Revocă” (oprește accesul pe loc). Conexiunea se oprește singură dacă utilizatorul e dezactivat, șters sau nu mai e administrator, și expiră după 30 de zile fără folosire.

@@ -11,6 +11,11 @@ these are the deliberate differences:
   unknown tool name would never reach `mcp_call_logs`. Now every call is logged; those two
   cases are logged as `INVALID_INPUT`. Each tool's zod schema is turned into the
   `inputSchema` with `z.toJSONSchema`.
+- **User guide (2026-12-30).** A ninth tool, `ghid`, answers "how do I…?" questions from
+  `apps/api/src/assets/guide/*.md`, one file per chapter; it reads no data. Without
+  arguments it returns the table of contents, with `capitole` the full text. To add an
+  answer, add a `## Question` to the right file and deploy. The server also sends
+  `instructions` that point Claude to it.
 - **Tool results (7.5).** JSON text only, no `structuredContent`: without an output schema
   the second copy only doubled the size of every answer.
 - **Logged arguments.** Stored as sent; replaced by `{ "truncated": true }` when their JSON

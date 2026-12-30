@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { ENTITY_NAMES } from './mcp-catalog';
 import { McpDataService, McpToolInputError, type McpToolData } from './mcp-data.service';
+import { describeGuide, GUIDE_CHAPTER_IDS } from './mcp-guide';
 import {
   AGGREGATE_MAX_ROWS,
   AGGREGATE_OPERATIONS,
@@ -35,6 +36,13 @@ const MAX_LOGGED_ARGUMENTS_LENGTH = 20_000;
 const MAX_LOGGED_TOOL_NAME_LENGTH = 100;
 const PAGINATION_HINT =
   'Rezultatul e paginat: dacă next_cursor nu e null, apelează din nou cu cursor = next_cursor.';
+
+/** Sent when a client connects, so Claude knows when to reach for the guide. */
+const SERVER_INSTRUCTIONS =
+  'FabXpert: proiecte, pontaje, concedii și ore suplimentare ale unei firme de confecții ' +
+  'metalice. Pentru întrebări despre cum se folosește aplicația („cum fac…?”, „unde găsesc…?”, ' +
+  '„de ce nu apare…?”) citește ghid înainte să răspunzi. Pentru cifre și situații concrete ' +
+  'folosește celelalte tool-uri.';
 
 const cursorArgument = z.string().optional().describe('next_cursor din răspunsul anterior.');
 
@@ -128,6 +136,26 @@ export class McpToolsService {
     query: McpQueryService,
   ) {
     this.tools = [
+      defineTool({
+        name: 'ghid',
+        title: 'Ghid de utilizare',
+        description:
+          'Ghidul de utilizare FabXpert, pentru administratori: cum se face ceva în aplicație, ' +
+          'unde se găsește, ce înseamnă un termen, de ce nu apare ceva. Folosește-l la orice ' +
+          'întrebare despre funcționalități. Fără argument: cuprinsul, cu întrebările din ' +
+          'fiecare capitol. Cu „capitole”: textul lor complet. Răspunde scurt, cu pașii și ' +
+          'calea din meniu (📍), folosind numele butoanelor din ghid. Dacă ghidul nu acoperă ' +
+          'întrebarea, spune asta și nu ghici; întrebarea se trimite echipei FabXpert.',
+        input: z.object({
+          capitole: z
+            .array(z.enum(GUIDE_CHAPTER_IDS))
+            .min(1)
+            .max(4)
+            .optional()
+            .describe('Capitolele citite. Fără ele, cuprinsul.'),
+        }),
+        load: async (args) => describeGuide(args.capitole),
+      }),
       defineTool({
         name: 'lista_proiecte',
         title: 'Lista proiectelor',
@@ -309,7 +337,7 @@ export class McpToolsService {
     // log. Handling the two requests directly keeps every call on record.
     const server = new Server(
       { name: 'fabxpert', version: '1.0.0' },
-      { capabilities: { tools: {} } },
+      { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
     );
 
     server.setRequestHandler(ListToolsRequestSchema, () => ({

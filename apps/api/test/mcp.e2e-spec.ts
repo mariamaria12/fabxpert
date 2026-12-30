@@ -657,7 +657,7 @@ describe('MCP server (e2e)', () => {
       expect(response.body.result.capabilities).toEqual({ tools: {} });
     });
 
-    it('lists exactly the eight tools, all marked read-only', async () => {
+    it('lists exactly the nine tools, all marked read-only', async () => {
       const response = await rpc(app, accessToken, 'tools/list');
       expect(response.status).toBe(200);
 
@@ -671,6 +671,7 @@ describe('MCP server (e2e)', () => {
         'agregare',
         'ansamble_proiect',
         'concedii',
+        'ghid',
         'interogare',
         'lista_proiecte',
         'pontaj',
@@ -680,6 +681,30 @@ describe('MCP server (e2e)', () => {
         expect(tool.annotations.readOnlyHint).toBe(true);
         expect(tool.inputSchema.type).toBe('object');
       }
+    });
+
+    it('ghid lists its chapters, then returns the text of the ones asked for', async () => {
+      type Contents = { capitole: { capitol: string; titlu: string; intrebari: string[] }[] };
+      const contents = await callTool(app, accessToken, 'ghid');
+      const { capitole } = JSON.parse(contents.content[0].text) as Contents;
+
+      expect(capitole.length).toBeGreaterThan(10);
+      for (const chapter of capitole) {
+        expect(chapter.titlu).not.toBe(chapter.capitol);
+        expect(chapter.intrebari.length).toBeGreaterThan(0);
+      }
+
+      const answer = await callTool(app, accessToken, 'ghid', { capitole: ['proiecte'] });
+      const read = JSON.parse(answer.content[0].text) as {
+        capitole: { capitol: string; text: string }[];
+      };
+      expect(read.capitole.map((chapter) => chapter.capitol)).toEqual(['proiecte']);
+      expect(read.capitole[0].text).toContain('## Cum adaug un proiect?');
+    });
+
+    it('ghid refuses a chapter that does not exist', async () => {
+      const result = await callTool(app, accessToken, 'ghid', { capitole: ['salarii'] });
+      expect(result.isError).toBe(true);
     });
 
     it('GET and DELETE are not allowed → 405', async () => {
